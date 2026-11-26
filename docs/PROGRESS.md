@@ -62,7 +62,7 @@ working directly (no subagents).
 | `bench_play` on the PC (desktop timing is informational; a hidden window is throttled to ~30 Hz) | heap allocations a frame 0, draw calls 39, the rules' tick 0.01 ms P95 |
 | Browser (headless Chrome, 390 × 844 CSS px at 3x, this PC's GPU) | 56 frames a second playing; HDR target R11F_G11F_B10F; save in localStorage; flow test 34/34 |
 | Rules | `--sim stats --seeds 10 --minutes 15 --policy play`: 44 rows a minute, the play bot reaches level 40 in about 9 minutes; chains follow 8% of bursts (2: 300, 3: 26, 4+: 4 over 10 runs); 2.8 Drops a run; the sloppy bot tops out in about 35 s |
-| Audio renders (`captures/p4`) | Track 1 warm / bright / hard: -18.4 / -18.0 / -17.7 LUFS, true peak -3.0 / -2.8 / -2.6 dBTP, 56 / 53 / 50% of the energy above 300 Hz; chain -19.5 LUFS; no clipping |
+| Audio renders (`captures/p4`) | After the owner's "music is kind of annoying" (2026-11-26: the phrase varies, softer hats, pluck and lead): Track 1 warm / bright / hard -18.9 / -18.5 / -18.1 LUFS, true peak -2.0 / -1.9 / -1.7 dBTP, 51 / 49 / 46% of the energy above 300 Hz (before: -18.4 / -18.0 / -17.7, 56 / 53 / 50%); chain -19.5 LUFS; no clipping |
 | Glass bank build | 791 ms in the browser on this PC |
 | Flash audit (`tools/flash_audit.py`, 150 frames at 60 Hz, High) | swings in a second, off / on: `burst4` 2 / 2, `drop` 3 / 0 (brightness 0.24-0.54 / 0.24-0.42), `track_change` 0 / 0: passes both ways |
 | Sanitizers (`build-desktop -Sanitize`: ASan + UBSan) | no report: 1474 checks, a soak to level 40 (8.8 min), determinism (same hash), an audio render |

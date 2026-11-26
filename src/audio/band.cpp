@@ -226,10 +226,13 @@ void Band::trigger(int layer, int step, char c) {
     const Song& s = *song_;
     const i8* ch = s.chords[bar_ & 3];
     switch (layer) {
-        case kLayKick: drum(kLayKick, c == 'X' ? 1.0f : 0.8f, false); break;
+        case kLayKick:
+            if ((bar_ & 7) == 7 && step >= 12) return;  // a breath before the phrase turns
+            drum(kLayKick, c == 'X' ? 1.0f : 0.8f, false);
+            break;
         case kLaySnare: drum(kLaySnare, c == 'X' ? 1.0f : 0.7f, false); break;
-        case kLayHat: drum(kLayHat, c == 'X' ? 0.9f : 0.6f, c == 'X'); break;
-        case kLayPerc: drum(kLayPerc, 0.6f, false); break;
+        case kLayHat: drum(kLayHat, c == 'X' ? 0.8f : (step & 3) == 2 ? 0.55f : 0.32f, c == 'X'); break;
+        case kLayPerc: drum(kLayPerc, (step & 7) == 3 ? 0.6f : 0.42f, false); break;
         default: {
             int semi = 0;
             switch (c) {
@@ -244,8 +247,13 @@ void Band::trigger(int layer, int step, char c) {
             if (semi == NC) return;
             const int base = s.rootMidi + ch[0] + semi;
             if (layer == kLayBass) note(kLayBass, float(base - 12), 0.9f, 0.18f);
-            else if (layer == kLayArp) note(kLayArp, float(base + 24), 0.5f, 0.3f);
-            else if (layer == kLayLead) note(kLayLead, float(base + 24), 0.6f, 0.4f);
+            else if (layer == kLayArp) {
+                if ((bar_ & 3) == 3 && step >= 8) return;
+                note(kLayArp, float(base + ((bar_ >> 1) & 1 ? 24 : 12)), (step & 3) == 0 ? 0.55f : 0.36f, 0.3f);
+            } else if (layer == kLayLead) {
+                if ((bar_ >> 2) & 1) return;
+                note(kLayLead, float(base + 12), 0.6f, 0.4f);
+            }
             else if (layer == kLayPad) {
                 // The whole chord, held a bar.
                 for (int k = 1; k <= 5; ++k)
@@ -289,7 +297,8 @@ float Band::renderVoice(Voice& v, float dt) {
             const float n = noise();
             v.hp = 0.92f * (v.hp + n - v.lp);
             v.lp = n;
-            out = v.hp * std::exp(-t / (v.open ? 0.16f : 0.03f + 0.01f * take)) * 0.55f;
+            v.bp += (v.hp - v.bp) * 0.45f;  // (the top octave of the hiss off)
+            out = v.bp * std::exp(-t / (v.open ? 0.12f : 0.028f + 0.01f * take)) * 0.6f;
             if (t > (v.open ? 0.5f : 0.12f)) v.layer = 255;
             break;
         }
@@ -325,7 +334,7 @@ float Band::renderVoice(Voice& v, float dt) {
                 x += 2.0f * v.ph[k] - 1.0f;
             }
             const float env = minv(1.0f, t / 0.4f) * (t < v.len ? 1.0f : std::exp(-(t - v.len) / 0.5f));
-            const float cut = (350.0f + 2600.0f * cutoff_ * (0.6f + 0.4f * song_->patch[kLayPad]) + 500.0f * take) / float(rate_);
+            const float cut = (350.0f + 1700.0f * cutoff_ * (0.6f + 0.4f * song_->patch[kLayPad]) + 400.0f * take) / float(rate_);
             v.lp += (x - v.lp) * minv(1.0f, cut * kTau);
             v.bp += (v.lp - v.bp) * minv(1.0f, cut * kTau);
             out = v.bp * env * 0.33f;
@@ -337,7 +346,7 @@ float Band::renderVoice(Voice& v, float dt) {
             v.ph[0] += v.freq * dt;
             v.ph[1] += v.freq * 2.76f * dt;
             out = (std::sin(kTau * v.ph[0]) * std::exp(-t / (0.35f + 0.3f * song_->patch[kLayArp])) +
-                   0.35f * std::sin(kTau * v.ph[1]) * std::exp(-t / 0.09f)) *
+                   0.12f * std::sin(kTau * v.ph[1]) * std::exp(-t / 0.05f)) *
                   minv(1.0f, t * 800.0f);
             if (t > 1.6f) v.layer = 255;
             break;
@@ -347,11 +356,12 @@ float Band::renderVoice(Voice& v, float dt) {
             const float vib = 1.0f + 0.004f * std::sin(kTau * 5.2f * t) * minv(1.0f, t * 3.0f);
             v.ph[0] += v.glide * vib * dt;
             v.ph[0] -= std::floor(v.ph[0]);
-            const float x = (2.0f * v.ph[0] - 1.0f) * (0.5f + 0.3f * take) + std::sin(kTau * v.ph[0]) * 0.6f;
-            const float cut = (1500.0f + 2000.0f * song_->patch[kLayLead]) / float(rate_);
+            const float x = (2.0f * v.ph[0] - 1.0f) * (0.22f + 0.2f * take) + std::sin(kTau * v.ph[0]) * 0.8f;
+            const float cut = (900.0f + 1300.0f * song_->patch[kLayLead]) / float(rate_);
             v.lp += (x - v.lp) * minv(1.0f, cut * kTau);
-            const float env = minv(1.0f, t * 60.0f) * (t < v.len ? 1.0f : std::exp(-(t - v.len) / 0.15f));
-            out = v.lp * env * 0.6f;
+            v.bp += (v.lp - v.bp) * minv(1.0f, cut * kTau);
+            const float env = minv(1.0f, t * 25.0f) * (t < v.len ? 1.0f : std::exp(-(t - v.len) / 0.2f));
+            out = v.bp * env * 0.7f;
             if (t > v.len + 0.8f) v.layer = 255;
             break;
         }
@@ -460,12 +470,12 @@ void Band::render(float* music, float* send, int frames, bool songRunning, const
             switch (layer) {
                 case kLayKick: gain = 0.55f; sendAmt = 0.0f; break;
                 case kLaySnare: gain = 0.55f; pan = 0.05f; sendAmt = 0.35f; break;
-                case kLayHat: gain = 0.36f * s.drive; pan = 0.25f; sendAmt = 0.05f; break;
-                case kLayPerc: gain = 0.28f; pan = -0.3f; sendAmt = 0.2f; break;
+                case kLayHat: gain = 0.3f * s.drive; pan = 0.25f; sendAmt = 0.05f; break;
+                case kLayPerc: gain = 0.2f; pan = -0.3f; sendAmt = 0.2f; break;
                 case kLayBass: gain = 0.32f * duck; sendAmt = 0.0f; break;
                 case kLayPad: gain = 0.42f * duck; pan = 0.0f; sendAmt = 0.6f; break;
-                case kLayArp: gain = 0.4f; pan = 0.35f * std::sin(v.freq); sendAmt = 0.55f; break;
-                case kLayLead: gain = 0.42f; pan = -0.1f; sendAmt = 0.35f; break;
+                case kLayArp: gain = 0.42f; pan = 0.35f * std::sin(v.freq); sendAmt = 0.55f; break;
+                case kLayLead: gain = 0.36f; pan = -0.1f; sendAmt = 0.4f; break;
                 case 8: gain = 0.6f; sendAmt = 0.0f; break;
                 case 9: gain = 0.5f; sendAmt = 0.0f; break;
                 default: break;
