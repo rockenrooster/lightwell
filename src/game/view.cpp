@@ -41,18 +41,24 @@ void View::resize(int w, int h, float dp, SafeArea safe) {
     cam = base_;
 }
 
-void View::setTrack(int track) {
+void View::setTrack(int track, bool fade) {
+    const bool change = track != track_;
     track_ = track;
     const design::Palette& p = design::kPalettes[trackDef(track).palette];
     for (int k = 0; k < 3; ++k) {
-        hue_[k] = p.hue[k];
-        partner_[k] = p.partner[k];
+        toHue_[k] = p.hue[k];
+        toPartner_[k] = p.partner[k];
     }
-    accent_ = p.accent;
-    grid_ = p.grid;
-    gridHot_ = p.gridHot;
-    bg0_ = p.bg0;
-    bg1_ = p.bg1;
+    toAccent_ = p.accent;
+    toGrid_ = p.grid;
+    toGridHot_ = p.gridHot;
+    toBg0_ = p.bg0;
+    toBg1_ = p.bg1;
+    fade_ = fade && change ? 0.0f : 1.0f;
+    if (fade_ >= 1.0f) {
+        for (int k = 0; k < 3; ++k) hue_[k] = toHue_[k], partner_[k] = toPartner_[k];
+        accent_ = toAccent_, grid_ = toGrid_, gridHot_ = toGridHot_, bg0_ = toBg0_, bg1_ = toBg1_;
+    }
 }
 
 void View::reset() {
@@ -310,6 +316,17 @@ void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
     dropFlood = expDecay(dropFlood, dt, 0.9f);
     chainZoom = expDecay(chainZoom, dt, 1.2f);
     slamStreak_ = maxv(0.0f, slamStreak_ - dt / 0.1f);
+    if (fade_ < 1.0f) {
+        // Two seconds of cross-fade toward the new Track's palette.
+        const float k = minv(1.0f, dt / maxv(0.02f, 2.0f * (1.0f - fade_)));
+        fade_ = minv(1.0f, fade_ + dt / 2.0f);
+        for (int i = 0; i < 3; ++i) hue_[i] = lerp(hue_[i], toHue_[i], k), partner_[i] = lerp(partner_[i], toPartner_[i], k);
+        accent_ = lerp(accent_, toAccent_, k);
+        grid_ = lerp(grid_, toGrid_, k);
+        gridHot_ = lerp(gridHot_, toGridHot_, k);
+        bg0_ = lerp(bg0_, toBg0_, k);
+        bg1_ = lerp(bg1_, toBg1_, k);
+    }
     const float wantBuild = w.section == sim::Build ? 1.0f : 0.0f;
     buildAmount += (wantBuild - buildAmount) * minv(1.0f, dt * 2.0f);
 
@@ -572,7 +589,7 @@ void View::buildHall() {
         const V3 col = which == 0 ? accent_ : which == 1 ? hue_[1] : which == 2 ? partner_[2] : gridHot_;
         const float rad = (6.0f + r() * 18.0f) * refPx() * (wide ? 1.4f : 1.0f);
         const float tw = 0.7f + 0.3f * std::sin(time * (0.3f + r()) + float(k));
-        wd.hallGlows.glow({x, y}, rad * 1.6f, col * ((0.35f + 0.65f * r()) * 5.0f * tw));
+        wd.hallGlows.glow({x, y}, rad * 1.6f, col * ((0.35f + 0.65f * r()) * (wide ? 3.2f : 5.0f) * tw));
     }
 }
 

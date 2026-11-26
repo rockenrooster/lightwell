@@ -1,98 +1,132 @@
-"""LIGHTWELL app icon: a gold wisp on the twilight gradient (P6), as Android adaptive icon layers and legacy PNGs.
+"""LIGHTWELL app icon (P6): a glass piece with a burning core in a shaft of light, in the vault's dark, Track 1's colours.
+Android adaptive icon layers and legacy PNGs, and the browser's icons.
 
     python -I -B tools/make_icon.py
 
 Writes android/app/src/main/res/mipmap-*/ (ic_launcher.png, ic_launcher_foreground.png, ic_launcher_background.png),
-mipmap-anydpi-v26/ic_launcher.xml, and captures/icon_512.png for review.
+mipmap-anydpi-v26/ic_launcher.xml, web/icon-180.png, icon-192.png, icon-512.png, and captures/icon_512.png for review.
 """
-import math
 import os
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+import numpy as np
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, "android", "app", "src", "main", "res")
 S = 1024  # working size of a 108 dp layer
 
-SKY = [(0.0, (132, 88, 172)), (0.45, (64, 48, 128)), (1.0, (14, 14, 46))]
-WISP, WISP_HI, WISP_RIM = (255, 198, 84), (255, 238, 176), (206, 112, 34)
+BG0, BG1 = np.array([0.0009, 0.0004, 0.0056]), np.array([0.0082, 0.0005, 0.0270])  # ultraviolet's bg0, bg1 (linear)
+ACCENT = np.array([0.804, 0.336, 0.945])
+HUE_A, HUE_B = np.array([0.708, 0.159, 0.962]), np.array([0.368, 0.418, 0.968])  # magenta to its partner
+
+_fy = np.fft.fftfreq(S)[:, None]
+_fx = np.fft.rfftfreq(S)[None, :]
 
 
-def lerp(a, b, t):
-    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+def blur(a, r):
+    """Gaussian blur (sigma r px) in float, by FFT; a is HxW or HxWx3."""
+    k = np.exp(-2 * (np.pi * r) ** 2 * (_fx ** 2 + _fy ** 2))
+    if a.ndim == 2:
+        return np.fft.irfft2(np.fft.rfft2(a) * k, s=a.shape)
+    return np.dstack([np.fft.irfft2(np.fft.rfft2(a[..., c]) * k, s=a.shape[:2]) for c in range(a.shape[2])])
+
+
+def tonemap(c):
+    m = np.maximum(c.max(axis=2, keepdims=True), 1e-6)
+    tm = np.minimum(1.0, m * (1 + m / 36.0) / (1 + m))
+    out = c * tm / m
+    t = np.clip((m - 1) / 7.0, 0, 1)
+    t = t * t * (3 - 2 * t) * 0.7
+    out = out * (1 - t) + tm * t
+    return (np.clip(out, 0, 1) ** (1 / 2.2) * 255 + 0.5).astype(np.uint8)
+
+
+def mask(draw_fn):
+    im = Image.new("L", (S, S), 0)
+    draw_fn(ImageDraw.Draw(im))
+    return np.asarray(im, np.float64) / 255.0
 
 
 def background():
-    img = Image.new("RGB", (S, S))
-    px = img.load()
-    for y in range(S):
-        t = y / (S - 1)
-        for (p0, c0), (p1, c1) in zip(SKY, SKY[1:]):
-            if p0 <= t <= p1:
-                c = lerp(c0, c1, (t - p0) / (p1 - p0))
-                break
-        for x in range(S):
-            px[x, y] = c
-    glow = Image.new("RGB", (S, S))
-    ImageDraw.Draw(glow).ellipse([S * 0.18, S * 0.18, S * 0.82, S * 0.82], fill=(150, 70, 120))
-    img = ImageChops.screen(img, glow.filter(ImageFilter.GaussianBlur(S * 0.12)))
-    d = ImageDraw.Draw(img, "RGBA")
-    rnd = 7
-    for i in range(46):  # motes
-        rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF
-        x = (rnd % 1000) / 1000 * S
-        rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF
-        y = (rnd % 1000) / 1000 * S
-        r = 3 + (rnd % 7)
-        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 220, 160, 70))
-    return img
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) / S
+    c = BG0 + BG1 * np.exp(-((xx - 0.5) ** 2) * 4 - ((yy - 0.6) ** 2) * 3)[..., None] * 1.2
+    # The shaft: a soft cone from the top.
+    half = 0.12 + 0.20 * yy
+    u = (xx - 0.5) / half
+    shaft = 0.06 * np.exp(-u * u * 2.0) * (1.1 - 0.7 * yy)
+    c = c + shaft[..., None] * (ACCENT * 0.6 + 0.4)
+    # The vault's lattice, faint and fading out from the middle.
+    g = 1.0 / 6.0
+    line = lambda v: np.exp(-((((v + g / 2) % g) - g / 2) * S / 2.2) ** 2)
+    lat = np.maximum(line(xx - 0.5), line(yy - 0.5)) * np.exp(-((xx - 0.5) ** 2 + (yy - 0.5) ** 2) * 5)
+    c = c + lat[..., None] * np.array([0.09, 0.05, 0.36]) * 0.12
+    return c
 
 
-def wisp_layer():
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    cx, cy, r = S * 0.5, S * 0.57, S * 0.17  # inside the 66 dp safe circle
-    glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse([cx - r * 1.9, cy - r * 2.2, cx + r * 1.9, cy + r * 1.6], fill=(255, 170, 60, 150))
-    img = Image.alpha_composite(img, glow.filter(ImageFilter.GaussianBlur(S * 0.06)))
-    d = ImageDraw.Draw(img)
-    tip = [(cx - r * 0.70, cy - r * 0.55), (cx + r * 0.18, cy - r * 2.05), (cx + r * 0.70, cy - r * 0.55)]
-    rim = r * 0.09
-    d.polygon([(tip[0][0] - rim, tip[0][1]), (tip[1][0], tip[1][1] - rim * 1.6), (tip[2][0] + rim, tip[2][1])], fill=WISP_RIM)
-    d.ellipse([cx - r - rim, cy - r - rim, cx + r + rim, cy + r + rim], fill=WISP_RIM)
-    d.polygon(tip, fill=WISP)
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=WISP)
-    d.ellipse([cx - r * 0.68, cy - r * 0.74, cx + r * 0.52, cy + r * 0.42], fill=WISP_HI)
-    d.ellipse([cx - r * 0.38, cy - r * 0.50, cx + r * 0.18, cy + r * 0.02], fill=(255, 255, 240))
-    for ex in (-0.36, 0.36):  # happy eyes: the cheer at the win
-        x0, y0 = cx + ex * r, cy + r * 0.18
-        d.arc([x0 - r * 0.17, y0 - r * 0.15, x0 + r * 0.17, y0 + r * 0.17], 200, 340, fill=(120, 60, 20), width=int(r * 0.09))
-    sparkle = [(0.62, 0.30, 0.035), (0.31, 0.38, 0.022), (0.70, 0.62, 0.02)]
-    for sx, sy, sr in sparkle:
-        x, y, q = sx * S, sy * S, sr * S
-        k = 0.28
-        d.polygon([(x, y - q), (x + q * k, y - q * k), (x + q, y), (x + q * k, y + q * k), (x, y + q), (x - q * k, y + q * k),
-                   (x - q, y), (x - q * k, y - q * k)], fill=(255, 245, 215))
-    return img
+def piece():
+    """Three fused glass cells (an elbow), a neon bar through them, inside the 66 dp safe circle."""
+    cell = S * 0.185
+    x0, y0 = S * 0.5 - cell, S * 0.5 - cell
+    cells = [(0, 0), (0, 1), (1, 1)]
+    rad = int(cell * 0.16)
+    pad = cell * 0.035
+
+    def cells_fn(d, inset=0.0):
+        for cx, cy in cells:
+            d.rounded_rectangle([x0 + cx * cell + pad + inset, y0 + cy * cell + pad + inset,
+                                 x0 + (cx + 1) * cell - pad - inset, y0 + (cy + 1) * cell - pad - inset],
+                                radius=max(1, int(rad - inset)), fill=255)
+
+    body = mask(cells_fn)
+    inner = mask(lambda d: cells_fn(d, cell * 0.06))
+    rim = np.clip(body - inner, 0, 1)
+    w = cell * 0.13
+    ax, ay = x0 + cell * 0.5, y0 + cell * 0.5
+    bx, by = ax, y0 + cell * 1.5
+    ex = x0 + cell * 1.5
+
+    def bar(width):
+        return lambda d: (d.rounded_rectangle([ax - width, ay - width, bx + width, by + width], radius=int(width), fill=255),
+                          d.rounded_rectangle([bx - width, by - width, ex + width, by + width], radius=int(width), fill=255))
+
+    core = blur(mask(bar(w)), 2.0)
+    hot = blur(mask(bar(w * 0.45)), 1.5)
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float64) / S
+    t = np.clip((xx + yy - 0.7) / 0.5, 0, 1)[..., None]
+    col = HUE_A * (1 - t) + HUE_B * t
+    # Glass: dark tinted body lit from inside (brighter near the core), a rim catching the shaft from above.
+    near = blur(mask(bar(w)), cell * 0.35)[..., None]
+    top = np.clip(1.2 - (yy - 0.3) * 2.0, 0.3, 1.2)[..., None]
+    c = body[..., None] * (col * (0.03 + 0.9 * near) + 0.01)
+    c = c + blur(rim, 1.2)[..., None] * (col * 0.35 + 0.25) * top
+    c = c + core[..., None] * col * 3.0 + hot[..., None] * np.array([2.6, 2.4, 2.8])
+    halo = blur(core, S * 0.035)[..., None]
+    c = c + halo * col * 1.6
+    alpha = np.clip(body + halo[..., 0] * 1.5, 0, 1)
+    return c, alpha
 
 
 def main():
-    bg = background()
-    fg = wisp_layer()
-    full = Image.alpha_composite(bg.convert("RGBA"), fg)
+    bgc = background()
+    fgc, fa = piece()
+    full = bgc + fgc
+    full = full + blur(full, S * 0.015) * 0.35 + blur(full, S * 0.05) * 0.3
+    full_img = Image.fromarray(tonemap(full))
+    bg_img = Image.fromarray(tonemap(bgc))
+    fg_img = Image.fromarray(np.dstack([tonemap(fgc + blur(fgc, S * 0.015) * 0.35), (fa * 255 + 0.5).astype(np.uint8)]), "RGBA")
     os.makedirs(os.path.join(ROOT, "captures"), exist_ok=True)
-    full.convert("RGB").resize((512, 512), Image.LANCZOS).save(os.path.join(ROOT, "captures", "icon_512.png"))
+    full_img.resize((512, 512), Image.LANCZOS).save(os.path.join(ROOT, "captures", "icon_512.png"))
     dens = {"mdpi": 1.0, "hdpi": 1.5, "xhdpi": 2.0, "xxhdpi": 3.0, "xxxhdpi": 4.0}
-    # Legacy icon: the middle 72 of 108 dp, rounded square.
-    crop = full.crop((int(S * 18 / 108), int(S * 18 / 108), int(S * 90 / 108), int(S * 90 / 108)))
-    mask = Image.new("L", crop.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, crop.size[0] - 1, crop.size[1] - 1], radius=crop.size[0] // 5, fill=255)
-    crop.putalpha(mask)
+    crop = full_img.crop((int(S * 18 / 108), int(S * 18 / 108), int(S * 90 / 108), int(S * 90 / 108))).convert("RGBA")
+    m = Image.new("L", crop.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, crop.size[0] - 1, crop.size[1] - 1], radius=crop.size[0] // 5, fill=255)
+    crop.putalpha(m)
     for name, k in dens.items():
         out = os.path.join(RES, "mipmap-" + name)
         os.makedirs(out, exist_ok=True)
         layer = int(round(108 * k))
-        bg.resize((layer, layer), Image.LANCZOS).save(os.path.join(out, "ic_launcher_background.png"))
-        fg.resize((layer, layer), Image.LANCZOS).save(os.path.join(out, "ic_launcher_foreground.png"))
+        bg_img.resize((layer, layer), Image.LANCZOS).save(os.path.join(out, "ic_launcher_background.png"))
+        fg_img.resize((layer, layer), Image.LANCZOS).save(os.path.join(out, "ic_launcher_foreground.png"))
         crop.resize((int(round(48 * k)), int(round(48 * k))), Image.LANCZOS).save(os.path.join(out, "ic_launcher.png"))
     any_dir = os.path.join(RES, "mipmap-anydpi-v26")
     os.makedirs(any_dir, exist_ok=True)
@@ -102,7 +136,11 @@ def main():
                 '    <background android:drawable="@mipmap/ic_launcher_background" />\n'
                 '    <foreground android:drawable="@mipmap/ic_launcher_foreground" />\n'
                 '</adaptive-icon>\n')
-    print("icon: written to", RES)
+    web = os.path.join(ROOT, "web")
+    sq = full_img.crop((int(S * 12 / 108), int(S * 12 / 108), int(S * 96 / 108), int(S * 96 / 108)))
+    for size in (180, 192, 512):
+        sq.resize((size, size), Image.LANCZOS).save(os.path.join(web, "icon-%d.png" % size))
+    print("icon: written to", RES, "and", web)
 
 
 if __name__ == "__main__":

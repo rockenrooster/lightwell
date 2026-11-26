@@ -127,6 +127,15 @@ bool Game::init(const Args& args, const GameEnv& env) {
     }
     world_.init(1, startTrack_, rules_);
     setTrackLook(startTrack_);
+    if (env.android && save_.tier < 0 && save_.probedTier < 0 && !args.flowTest && !useBot_ && args.tier < 0) {
+        probeTier_ = 2;
+        probeFrames_ = probeLate_ = 0;
+        view_.setTier(2);
+        mode_ = Mode::Bench;
+        setupBenchBurst();
+        LW_TAG("LWLIFE", "tier probe: starting at High");
+        return true;
+    }
     if (args.flowTest) {
         flowStep_ = 1;
         setScreen(Screen::Title);
@@ -157,9 +166,9 @@ void Game::saveNow() {
     else platform::persistFile(savePath_);
 }
 
-void Game::setTrackLook(int track) {
+void Game::setTrackLook(int track, bool fade) {
     lastTrack_ = track;
-    view_.setTrack(track);
+    view_.setTrack(track, fade);
     if (graphicsReady_) renderer_.world().setLook(vaultLook(track));
 }
 
@@ -422,7 +431,7 @@ void Game::tickRules() {
             case sim::EvEmpty: callout("EMPTY WELL", V3(1, 1, 1), 1.2f); break;
             case sim::EvDropFired: callout("DROP TIME", design::kGold, 1.2f); break;
             case sim::EvTrack: {
-                setTrackLook(world_.track);
+                setTrackLook(world_.track, true);
                 char b[40];
                 std::snprintf(b, sizeof b, "TRACK %d  %s", world_.track, trackDef(world_.track).name);
                 callout(b, V3(1, 1, 1), 2.0f);
@@ -520,6 +529,35 @@ BeatEnv Game::beatEnv() const {
 }
 
 void Game::frameShown(float intervalSeconds) {
+    if (probeTier_ >= 0) {
+        // A second a tier (after a quarter second to settle): kept when under 2% of its frames are late.
+        ++probeFrames_;
+        if (probeFrames_ > 15 && lateFrame(intervalSeconds, env_.refreshHz)) ++probeLate_;
+        if (probeFrames_ >= 15 + int(env_.refreshHz)) {
+            const int counted = probeFrames_ - 15;
+            const bool ok = probeLate_ * 50 < counted;
+            LW_TAG("LWLIFE", "tier probe: tier %d, %d of %d frames late", probeTier_, probeLate_, counted);
+            if (ok || probeTier_ == 0) {
+                save_.probedTier = probeTier_;
+                saveNow();
+                view_.setTier(probeTier_);
+                probeTier_ = -1;
+                mode_ = Mode::Play;
+                useBot_ = false;
+                world_.init(1, startTrack_, rules_);
+                setScreen(save_.noticeSeen ? Screen::Title : Screen::Notice);
+                attract_ = true;
+                useBot_ = true;
+                bot_.init(sim::BotPolicy::Play, 7);
+                newRun(1, false);
+            } else {
+                --probeTier_;
+                view_.setTier(probeTier_);
+                probeFrames_ = probeLate_ = 0;
+            }
+        }
+        return;
+    }
     if (screen_ != Screen::Play || mode_ != Mode::Play) return;
     ++levelFrames_;
     if (lateFrame(intervalSeconds, env_.refreshHz)) ++levelLate_;

@@ -72,7 +72,7 @@ private:
     void finishRun();
     void saveNow();
     void applySettings();
-    void setTrackLook(int track);
+    void setTrackLook(int track, bool fade = false);
     sim::Input playerInput();
     BeatEnv beatEnv() const;
     // Drawing over the scene.
@@ -143,6 +143,7 @@ private:
     double hapticRing_[kHapticRing] = {};
     int levelFrames_ = 0, levelLate_ = 0;
     bool updateAsked_ = false;
+    int probeTier_ = -1, probeFrames_ = 0, probeLate_ = 0;  // the first launch's tier probe (TECH_SPEC 5.9)
     int updateOverride_ = 0;
     char pictureName_[40] = "";
     int pictureTick_ = 0;

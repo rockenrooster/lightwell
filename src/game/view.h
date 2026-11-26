@@ -20,7 +20,7 @@ public:
     void resize(int w, int h, float dp, SafeArea safe);
     void setTier(int tier) { tier_ = tier; }
     int tier() const { return tier_; }
-    void setTrack(int track);
+    void setTrack(int track, bool fade = false);
     int track() const { return track_; }
     void reset();
     // The events of the tick just run (and when a scheduled one lands, `nowTick` is that tick).
@@ -102,6 +102,8 @@ private:
     float dp_ = 2.5f;
     SafeArea safe_;
     V3 hue_[3], partner_[3], accent_, grid_, gridHot_, bg0_, bg1_;
+    V3 toHue_[3], toPartner_[3], toAccent_, toGrid_, toGridHot_, toBg0_, toBg1_;
+    float fade_ = 1.0f;
     Camera base_;
 
     static constexpr int kMaxSparks = 2000, kMaxDebris = 1200, kMaxRings = 6, kMaxPools = 12, kMaxFalls = 96, kMaxFlashes = 32;

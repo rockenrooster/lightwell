@@ -96,7 +96,7 @@ void Game::drawHud() {
     }
     // KEEP (top left) and NEXT (top right): frames here, the shards are glass in the scene (View::minis).
     {
-        const float kx = wide ? colL - 76.0f * u : L.safe.left + 48.0f * u, ky = wide ? top + 260.0f * u : top + 20.0f * u;
+        const float kx = wide ? colL - 76.0f * u : L.safe.left + 48.0f * u, ky = wide ? top + 320.0f * u : top + 20.0f * u;
         const Rect keep{kx, ky, 152.0f * u, 112.0f * u};
         const V3 fc = pal.accent * (world_.keepLocked ? 0.25f : 0.6f) * hudFade;
         auto frame = [&](const Rect& r, V3 c) {
@@ -237,6 +237,20 @@ void Game::drawHints() {
 
 void Game::drawScreens(float dt) {
     ui_.batch = &uiTop_;
+    if (probeTier_ >= 0) {
+        // The probe runs behind a card.
+        const Layout& L = layout_;
+        uiTop_.rect(float(L.w) * 0.5f, float(L.h) * 0.5f, float(L.w), float(L.h), 0, rgba(0x030111, 255));
+        TextStyle t;
+        t.cap = minv(L.px(40), float(L.w) * 0.08f);
+        t.top = V3(1, 1, 1) * 1.2f;
+        t.bottom = hexColor(kAccent) * 1.2f;
+        t.skirt = L.px(4);
+        renderer_.font().draw(hud_, float(L.w) * 0.5f, float(L.h) * 0.46f, t, "LIGHTWELL", TextAlign::Center);
+        uiTop_.text("TUNING THE LIGHT TO THIS DEVICE", float(L.w) * 0.5f, float(L.h) * 0.53f, L.px(14), rgba(kMuted), rgba(kInk, 0), 0,
+                    Align::Center);
+        return;
+    }
     switch (screen_) {
         case Screen::Notice: drawNotice(); break;
         case Screen::Title: drawTitle(dt); break;
