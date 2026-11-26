@@ -732,7 +732,8 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
         if (shakePx > 0.05f) {
             float depth = D;
             const float ppu = cam.pixelsPerUnit(depth);
-            const float sx = (rnd() - 0.5f) * 2.0f * shakePx * refPx() / ppu, sy = (rnd() - 0.5f) * 2.0f * shakePx * refPx() / ppu;
+            const float px = reduceFlashing ? minv(shakePx, 2.0f) : shakePx;  // REDUCE FLASHING: no shake over 2 px
+            const float sx = (rnd() - 0.5f) * 2.0f * px * refPx() / ppu, sy = (rnd() - 0.5f) * 2.0f * px * refPx() / ppu;
             cam.eye = cam.eye + V3(sx, sy, 0);
             cam.target = cam.target + V3(sx, sy, 0);
         }
@@ -778,8 +779,8 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
     fu.accent = V4(accent_, 0);
     fu.glass = V4(look.glassRough, look.absorb, look.metal, look.dispersion);
     fu.glass2 = V4(look.bevel, 1.0f, tune.coreSize, look.frost);
-    fu.shaft = V4(look.shaftTop, look.shaftBottom, look.shaftLevel * (1.0f + 0.8f * burstFlash), 0);
-    fu.well = V4(kWellHalfW, kWellH, w.danger ? (w.danger == 2 ? 1.0f : 0.6f) : 0.0f, dropFlood);
+    fu.shaft = V4(look.shaftTop, look.shaftBottom, look.shaftLevel * (1.0f + (reduceFlashing ? 0.4f : 0.8f) * burstFlash), 0);
+    fu.well = V4(kWellHalfW, kWellH, w.danger ? (w.danger == 2 ? 1.0f : 0.6f) : 0.0f, dropFlood * (reduceFlashing ? 0.5f : 1.0f));
     fu.misc = V4(buildAmount, hallDim, time, float(look.feature));
 
     d.world = true;

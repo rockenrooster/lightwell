@@ -15,8 +15,8 @@ working directly (no subagents).
 | P2 Rules and first playable | Rules, bot, tests, gestures, keys, song clock, view: playable on the PC and in the browser. **The game gate waits for the owner's play** | |
 | P3 Game loop and updater | Screens, HUD, save, hints, haptics hooks, flow test done; the repository, pipeline and the update's end-to-end proof wait for the owner's yes | |
 | P4 Audio | The band (ten songs), the glass set, timed one-shots, reverb, offline renders. **The owner's ears** | `captures/p4/*.wav` |
-| P5 The set | Ten Tracks as data (palette, glass, vault, song); the attract run | |
-| P6 Polish | Not started | |
+| P5 The set | Ten Tracks as data (palette, glass, vault, song, vault feature); the attract run; the palette cross-fades over two seconds at a Track change | `captures/p5/tracks_sheet.png` |
+| P6 Polish | PC and browser parts done: icon, REDUCE FLASHING and the flash audit, the first-launch tier probe (Android), sanitizers. **The device matrix, the probe's check and the soak wait for a phone; the feel sign-off waits for the owner** | `captures/icon_512.png`, `captures/p6/flash/` |
 | P7 Release and web | Not started; Netlify waits for the owner's yes | |
 
 ## Forked from
@@ -44,6 +44,10 @@ working directly (no subagents).
   data and FFT.
 - Design data is a generated header checked by `scripts\test.ps1` (`tools/design_data.py --check`), not JSON parsed at
   start-up: no parser in the app.
+- REDUCE FLASHING also halves the shaft's burst and Drop flood (GAME_DESIGN 8.6 names the beat, the Drop bloom, the
+  aberration and the shake; the shaft flood was the next brightest swing).
+- The icon is a lit glass elbow (three cells) with its neon core in the shaft, not one cell: one cell read as a plain
+  square at 48 px.
 - The stroke font has no multiplication sign: the HUD writes `X2 CHAIN` and `X2` in Drop Time.
 - The burst's light on the vault is its row's colour, strongest near the row (a global white flash washed the frame grey:
   dark share 0.09 against the concept's 0.27).
@@ -60,6 +64,8 @@ working directly (no subagents).
 | Rules | `--sim stats --seeds 10 --minutes 15 --policy play`: 44 rows a minute, the play bot reaches level 40 in about 9 minutes; chains follow 8% of bursts (2: 300, 3: 26, 4+: 4 over 10 runs); 2.8 Drops a run; the sloppy bot tops out in about 35 s |
 | Audio renders (`captures/p4`) | Track 1 warm / bright / hard: -18.4 / -18.0 / -17.7 LUFS, true peak -3.0 / -2.8 / -2.6 dBTP, 56 / 53 / 50% of the energy above 300 Hz; chain -19.5 LUFS; no clipping |
 | Glass bank build | 791 ms in the browser on this PC |
+| Flash audit (`tools/flash_audit.py`, 150 frames at 60 Hz, High) | swings in a second, off / on: `burst4` 2 / 2, `drop` 3 / 0 (brightness 0.24-0.54 / 0.24-0.42), `track_change` 0 / 0: passes both ways |
+| Sanitizers (`build-desktop -Sanitize`: ASan + UBSan) | no report: 1474 checks, a soak to level 40 (8.8 min), determinism (same hash), an audio render |
 | Tests | 1474 checks pass; determinism over 10 minutes; seed 1's hash after 10,000 ticks `18172b38b3b1b6ac` |
 
 ## Deviations

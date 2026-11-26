@@ -106,9 +106,6 @@ set(LW_LANG_FLAGS $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti> -fno-math
 
 # ---- Libraries -----------------------------------------------------------------------------------------------
 file(GLOB LW_CORE_SRC CONFIGURE_DEPENDS ${LW_ROOT}/src/core/*.cpp)
-if(LW_SANITIZE)
-  list(FILTER LW_CORE_SRC EXCLUDE REGEX "alloc_counter\\.cpp$")
-endif()
 add_library(lw_core STATIC ${LW_CORE_SRC})
 target_include_directories(lw_core PUBLIC ${LW_ROOT}/src ${LW_GEN})
 target_compile_options(lw_core PUBLIC ${LW_LANG_FLAGS} PRIVATE ${LW_WARN})

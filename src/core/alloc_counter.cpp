@@ -1,5 +1,5 @@
 // Counted global operator new: every heap allocation through new/new[] on a thread bumps that thread's counter.
-// Left out of the sanitizer build (the sanitizer's runtime owns operator new there).
+// The sanitizer build keeps the runtime's operator new (it owns it there) and counts nothing.
 #include <cstdlib>
 #include <new>
 
@@ -7,15 +7,17 @@
 
 namespace {
 thread_local lw::u64 t_allocations = 0;  // trivial type: no TLS constructor, safe inside operator new
-
-void* countedAlloc(std::size_t size) {
-    ++t_allocations;
-    void* p = std::malloc(size ? size : 1);
-    return p;
-}
 }  // namespace
 
 lw::u64 lw::allocationCount() { return t_allocations; }
+
+#ifndef LW_SANITIZE
+namespace {
+void* countedAlloc(std::size_t size) {
+    ++t_allocations;
+    return std::malloc(size ? size : 1);
+}
+}  // namespace
 
 void* operator new(std::size_t size) {
     void* p = countedAlloc(size);
@@ -33,3 +35,4 @@ void operator delete(void* p) noexcept { std::free(p); }
 void operator delete[](void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+#endif

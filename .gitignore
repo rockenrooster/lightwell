@@ -19,3 +19,6 @@ __pycache__/
 # Desktop benchmark output (the app writes bench_<scenario>.json in its working directory)
 /bench_*.json
 .netlify/
+# Unit test output (lightwell_tests writes these in its working directory)
+/test_png.png
+/test_save.txt
