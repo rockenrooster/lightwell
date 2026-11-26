@@ -29,6 +29,8 @@ public:
     void close();
     void pause(bool paused);
     bool isOpen() const { return stream_ != nullptr; }
+    // How far the mixed sound runs ahead of the speaker: the device's buffer and the stream's own.
+    float latencySeconds() const { return bufferSeconds_ * 2.0f + 0.01f; }
     // Main thread: clears the statistics at the audio thread's next callback.
     void resetStats() { resetPending_.store(true); }
     AudioStats stats() const;

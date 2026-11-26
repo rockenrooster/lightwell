@@ -6,17 +6,11 @@
 
 namespace lw {
 
-int SaveData::totalStars() const {
-    int t = 0;
-    for (u8 s : stars) t += s;
-    return t;
-}
-
 bool loadSave(const char* path, SaveData& out) {
     out = SaveData();
     FILE* f = std::fopen(path, "rb");
     if (!f) return false;
-    char line[1200];
+    char line[600];
     bool ok = true;
     SaveData s;
     while (std::fgets(line, sizeof line, f)) {
@@ -26,7 +20,7 @@ bool loadSave(const char* path, SaveData& out) {
         char* v = eq + 1;
         v[std::strcspn(v, "\r\n")] = 0;
         const char* k = line;
-        auto num = [&](int lo, int hi, int& dst) {
+        auto num = [&](long lo, long hi, int& dst) {
             char* end = nullptr;
             const long n = std::strtol(v, &end, 10);
             if (end == v || n < lo || n > hi) ok = false;
@@ -38,18 +32,32 @@ bool loadSave(const char* path, SaveData& out) {
             else ok = false;
         };
         if (!std::strcmp(k, "version")) num(1, 1000, s.version);
-        else if (!std::strcmp(k, "level")) num(1, 100000, s.level);
-        else if (!std::strcmp(k, "stars")) {
-            const size_t n = std::strlen(v);
-            for (size_t i = 0; i < n && i < sizeof s.stars; ++i) {
-                if (v[i] < '0' || v[i] > '3') ok = false;
-                else s.stars[i] = u8(v[i] - '0');
+        else if (!std::strcmp(k, "furthest")) num(1, 10, s.furthestTrack);
+        else if (!std::strcmp(k, "start")) num(1, 10, s.startTrack);
+        else if (!std::strcmp(k, "best")) {
+            char* p = v;
+            for (int i = 0; i < 10 && *p; ++i) {
+                char* end = nullptr;
+                const long long n = std::strtoll(p, &end, 10);
+                if (end == p || n < 0) {
+                    ok = false;
+                    break;
+                }
+                s.best[i] = n;
+                p = *end == ',' ? end + 1 : end;
             }
-        } else if (!std::strcmp(k, "sound")) flag(s.sound);
+        } else if (!std::strcmp(k, "chain")) num(0, 255, s.longestChain);
+        else if (!std::strcmp(k, "burst")) num(0, 22, s.largestBurst);
+        else if (!std::strcmp(k, "sound")) flag(s.sound);
         else if (!std::strcmp(k, "music")) flag(s.music);
         else if (!std::strcmp(k, "haptics")) flag(s.haptics);
-        else if (!std::strcmp(k, "autofire")) flag(s.autoFire);
-        else if (!std::strcmp(k, "reduce_effects")) flag(s.reduceEffects);
+        else if (!std::strcmp(k, "reduce_flashing")) flag(s.reduceFlashing);
+        else if (!std::strcmp(k, "buttons")) flag(s.buttons);
+        else if (!std::strcmp(k, "drag")) num(50, 200, s.dragPct);
+        else if (!std::strcmp(k, "sync")) num(-150, 150, s.syncMs);
+        else if (!std::strcmp(k, "tier")) num(-1, 2, s.tier);
+        else if (!std::strcmp(k, "probed")) num(-1, 2, s.probedTier);
+        else if (!std::strcmp(k, "notice")) flag(s.noticeSeen);
         else if (!std::strcmp(k, "refresh60")) flag(s.refresh60);
         else if (!std::strcmp(k, "hints")) {
             char* end = nullptr;
@@ -59,6 +67,7 @@ bool loadSave(const char* path, SaveData& out) {
     }
     std::fclose(f);
     if (!ok) return false;
+    if (s.startTrack > s.furthestTrack) s.startTrack = s.furthestTrack;
     out = s;
     return true;
 }
@@ -68,19 +77,18 @@ bool writeSave(const char* path, const SaveData& s) {
     std::snprintf(tmp, sizeof tmp, "%s.tmp", path);
     FILE* f = std::fopen(tmp, "wb");
     if (!f) return false;
-    int last = 0;
-    for (int i = 0; i < int(sizeof s.stars); ++i)
-        if (s.stars[i]) last = i + 1;
-    char stars[1001];
-    for (int i = 0; i < last; ++i) stars[i] = char('0' + s.stars[i]);
-    stars[last] = 0;
-    std::fprintf(f, "version=%d\nlevel=%d\nstars=%s\nsound=%d\nmusic=%d\nhaptics=%d\nautofire=%d\nreduce_effects=%d\nrefresh60=%d\nhints=%u\n",
-                 s.version, s.level, stars, s.sound, s.music, s.haptics, s.autoFire, s.reduceEffects, s.refresh60, s.hints);
+    std::fprintf(f, "version=%d\nfurthest=%d\nstart=%d\nbest=", s.version, s.furthestTrack, s.startTrack);
+    for (int i = 0; i < 10; ++i) std::fprintf(f, "%s%lld", i ? "," : "", (long long)s.best[i]);
+    std::fprintf(f,
+                 "\nchain=%d\nburst=%d\nsound=%d\nmusic=%d\nhaptics=%d\nreduce_flashing=%d\nbuttons=%d\ndrag=%d\nsync=%d\ntier=%d\n"
+                 "probed=%d\nnotice=%d\nrefresh60=%d\nhints=%u\n",
+                 s.longestChain, s.largestBurst, s.sound, s.music, s.haptics, s.reduceFlashing, s.buttons, s.dragPct, s.syncMs, s.tier,
+                 s.probedTier, s.noticeSeen, s.refresh60, s.hints);
     const bool ok = std::fflush(f) == 0;
     std::fclose(f);
     if (!ok) return false;
 #ifdef _WIN32
-    std::remove(path);  // rename does not replace on Windows; on Android it does, atomically
+    std::remove(path);
 #endif
     return std::rename(tmp, path) == 0;
 }

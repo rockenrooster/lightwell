@@ -19,7 +19,7 @@ void main() {
         vec2 n2 = texture(uNoise, vec2(vWorld.xy) * vec2(0.071, 0.053)).rg;
         float stone = 0.75 + 0.5 * n2.x * n2.y;
         float rise = smoothstep(-1.0, 20.0, float(vWorld.y));
-        vec3 base = uBg1.rgb * (0.6 + 0.6 * rise) + uBg0.rgb * 0.5;
+        vec3 base = uBg1.rgb * (0.18 + 0.32 * rise) + uBg0.rgb * 0.25;
         c = base * stone + g.rgb * 0.16 * stone;
         c *= 1.0 - 0.45 * g.a;  // the stack's contact shadow
         c += vec3(0.98, 0.05, 0.11) * 0.03 * uWell.z * smoothstep(12.0, 18.0, float(vWorld.y));  // danger
@@ -29,7 +29,7 @@ void main() {
         vec3 e = textureLod(uEnv, reflect(-vec3(V), N), 2.6).rgb;
         vec3 H = normalize(uLight.xyz + vec3(V));
         float spec = pow(max(dot(N, H), 0.0), 48.0) * uLight.w * 0.35;
-        c = vec3(0.012, 0.011, 0.016) + e * e * 4.0 * (0.18 + 0.6 * F) + g.rgb * 0.06 + vec3(spec) + uAccent.rgb * 0.004;
+        c = vec3(0.006, 0.0055, 0.008) + e * e * 4.0 * (0.10 + 0.5 * F) + g.rgb * 0.04 + vec3(spec) + uAccent.rgb * 0.002;
     } else {
         float near = exp(-max(float(-vWorld.z) - 0.5, 0.0) * 0.35);
         c = uBg0.rgb * 0.25 + g.rgb * 0.035 * near;

@@ -70,7 +70,7 @@ void main() {
         behind = 0.5 * behind + 0.25 * texture(uRefr, suv + off + j).rgb + 0.25 * texture(uRefr, suv + off - j).rgb;
     }
     behind /= uHdr.x;
-    vec3 trans = behind * mix(vec3(0.85), col * 1.25 + 0.1, uGlass.y);
+    vec3 trans = behind * mix(vec3(0.75), col * 0.9 + 0.05, uGlass.y);
 
     // The core, seen through the glass: the refracted ray through the core's box (stretched to the fused sides, so a piece's
     // core is one bar), its thickness the light; a halo by how near the ray passes.
@@ -86,14 +86,15 @@ void main() {
     highp float tn = max(max(tmin.x, tmin.y), tmin.z);
     highp float tf = min(min(tmax.x, tmax.y), tmax.z);
     float thick = float(max(tf - max(tn, 0.0), 0.0));
-    float a = 1.0 - exp(-thick * 8.0);
+    float a = 1.0 - exp(-thick * 10.0);
     highp vec3 cc = (cmin + cmax) * 0.5, ch = (cmax - cmin) * 0.5;
     highp float tc = clamp(dot(cc - ro, rd), 0.0, 1.6);
     highp vec3 q = abs(ro + rd * tc - cc) - ch;
     float d = float(length(max(q, 0.0)));
-    float halo = exp(-d * d * 55.0);
-    vec3 hot = mix(col, vec3(1.0), smoothstep(0.30, 0.62, thick) * 0.85 + lit * 0.6);
-    vec3 emit = (hot * a + col * halo * 0.5) * core * uGlass2.y;
+    float halo = exp(-d * d * 90.0);
+    float whiteCore = smoothstep(cs * 1.4, cs * 2.0, thick);
+    vec3 hot = mix(col, vec3(1.0), clamp(whiteCore * 0.4 + lit * 0.6, 0.0, 1.0));
+    vec3 emit = (hot * a + col * halo * 0.35) * core * uGlass2.y;
 
     // The lit row: white veins through the glass, rising to the burst.
     if (lit > 0.0) {
@@ -105,7 +106,7 @@ void main() {
     // Light inside the body: its own scatter and its neighbours' (the light grid).
     highp vec2 guv = (vWorld.xy - uGridRect.xy) * uGridRect.zw;
     vec4 g = texture(uLightGrid, guv);
-    vec3 body = col * core * 0.045 + g.rgb * 0.10;
+    vec3 body = col * core * 0.03 + g.rgb * 0.05;
 
     // A taken neighbour darkens the bevel beside it (no screen-space pass).
     float occ = 1.0;

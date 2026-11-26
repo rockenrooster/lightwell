@@ -84,6 +84,7 @@ int App::start(int argc, char** argv) {
             args_.silent, [](void* user, float* stereo, int frames) { static_cast<App*>(user)->game_.mixer().mix(stereo, frames); },
             this);
     }
+    game_.setAudio(audio_.isOpen(), audio_.latencySeconds());
     SDL_AddEventWatch(&App::eventWatch, this);
     platform::webReady();
 
@@ -126,27 +127,16 @@ void App::frame() {
             }
         }
 
+        // The rules tick as far as the song has been heard (Game::advance; the frame clock without a song, one tick a frame
+        // in fixed steps).
         float dt = 0, alpha = 1;
-        int ticks = 0;
         const double now = t1;
-        if (args_.fixedStep) {
-            dt = 1.0f / 60.0f;
-            ticks = pictureHeld_ ? 0 : 1;
-        } else {
-            dt = float(clampv(now - last, 0.0, 0.1) * double(args_.speed));
-            acc += dt;
-            while (acc >= 1.0 / 60.0 && ticks < 4) {
-                acc -= 1.0 / 60.0;
-                ++ticks;
-            }
-            if (acc > 1.0 / 60.0) acc = 1.0 / 60.0;  // after a stall drop the backlog instead of racing
-            alpha = float(acc * 60.0);
-        }
+        if (args_.fixedStep) dt = 1.0f / 60.0f;
+        else dt = float(clampv(now - last, 0.0, 0.1) * double(args_.speed));
+        (void)acc;
         last = now;
-        for (int i = 0; i < ticks; ++i) {
-            game_.tick();
-            bf.tickMax = maxv(bf.tickMax, game_.lastTickSeconds());
-        }
+        if (!pictureHeld_) game_.advance(double(dt), args_.fixedStep);
+        bf.tickMax = maxv(bf.tickMax, game_.lastTickSeconds());
         const double t2 = nowSeconds();
         bf.phase[kPhaseSim] = float(t2 - t1);
         if (!pictureHeld_) game_.update(dt, alpha);

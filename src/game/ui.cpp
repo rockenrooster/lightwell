@@ -81,6 +81,8 @@ bool Ui::pointerUp(i64 id, float x, float y) {
     return true;
 }
 
+bool Ui::held(const char* label) const { return activeDown_ && !std::strcmp(activeLabel_, label); }
+
 bool Ui::hot(const Rect& r, const char* label) {
     return activeDown_ && !std::strcmp(activeLabel_, label) && r.contains(px_, py_);
 }
@@ -103,15 +105,15 @@ bool Ui::button(const char* label, const Rect& r, Style style, float textScale) 
     const float s = pressed ? 0.94f : 1.0f;
     // Pressed: the button shrinks to 0.94 and inverts - GAME_DESIGN 10. Ink buttons go white with ink text; the gold
     // primary goes deep amber with white text (white on gold is only 1.6:1, the pressed state needs 3:1 or more).
-    u32 fill = style == kPrimary ? 0xFFC654 : kInk;
+    u32 fill = style == kPrimary ? kAccent : kInk;
     u32 textc = style == kPrimary ? kInk : kWhite;
     if (pressed) {
-        fill = style == kPrimary ? 0x8A4E0C : kWhite;
+        fill = style == kPrimary ? kAccentDeep : kWhite;
         textc = style == kPrimary ? kWhite : kInk;
     }
     const float radius = style == kRound ? minv(r.w, r.h) * 0.5f : L.px(16);
     const u8 fa = style == kSecondary && !pressed ? u8(225 * opacity) : u8(255 * opacity);
-    batch->rect(r.cx(), r.cy(), r.w * s, r.h * s, radius * s, rgba(fill, fa), rgba(style == kPrimary ? 0xFFEEB0 : kWhite, u8(70 * opacity)),
+    batch->rect(r.cx(), r.cy(), r.w * s, r.h * s, radius * s, rgba(fill, fa), rgba(style == kPrimary ? 0xF6D8FF : kWhite, u8(70 * opacity)),
                 L.px(1.5f), pressed ? 0.0f : L.px(4));
     const float size = L.px(style == kPrimary ? 24 : 19) * textScale * s;
     float tw = 0;
@@ -135,7 +137,7 @@ bool Ui::toggle(const char* label, const Rect& r, bool& value) {
     // The switch: a pill with a knob, aqua when on.
     const float sw = L.px(56), sh = L.px(30);
     const float sx = r.x + r.w - L.px(18) - sw * 0.5f;
-    const u32 track = value ? 0x54F2E0 : 0x3A3A66;
+    const u32 track = value ? kAccent : 0x2A2440;
     batch->rect(sx, r.cy(), sw, sh, sh * 0.5f, rgba(track, u8(255 * opacity)));
     const float kx = value ? sx + sw * 0.5f - sh * 0.5f : sx - sw * 0.5f + sh * 0.5f;
     batch->rect(kx, r.cy(), sh - L.px(6), sh - L.px(6), (sh - L.px(6)) * 0.5f, rgba(kWhite, u8(255 * opacity)));
@@ -157,10 +159,10 @@ bool Ui::holdButton(const char* label, const Rect& r, float seconds, float dt, f
     }
     progress = clampv(holdTime_ / seconds, 0.0f, 1.0f);
     const u32 fill = pressed ? kWhite : kInk;
-    batch->rect(r.cx(), r.cy(), r.w, r.h, L.px(16), rgba(fill, u8(225 * opacity)), rgba(0xFF547C, u8(140 * opacity)), L.px(1.5f));
+    batch->rect(r.cx(), r.cy(), r.w, r.h, L.px(16), rgba(fill, u8(225 * opacity)), rgba(kDangerHex, u8(140 * opacity)), L.px(1.5f));
     if (progress > 0) {
         const float w = r.w * progress;
-        batch->rect(r.x + w * 0.5f, r.cy(), w, r.h, L.px(16), rgba(0xFF547C, u8(200 * opacity)));
+        batch->rect(r.x + w * 0.5f, r.cy(), w, r.h, L.px(16), rgba(kDangerHex, u8(200 * opacity)));
     }
     const float tw = batch->text(label, r.cx(), r.cy(), L.px(19), rgba(pressed ? kInk : kWhite, u8(255 * opacity)), rgba(kInk, 0), 0,
                                  Align::Center);

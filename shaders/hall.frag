@@ -12,7 +12,7 @@ void main() {
     float horizon = uHall.y + 0.07;
     float dy = (y - horizon) / 0.55;
     float glow = exp(-x * x * 1.6) * exp(-dy * dy * 1.4);
-    vec3 c = uBg0.rgb * 1.1 + uBg1.rgb * glow * 3.2 + uAccent.rgb * 0.02 * glow;
+    vec3 c = uBg0.rgb * 0.45 + uBg1.rgb * glow * 1.35 + uAccent.rgb * 0.008 * glow;
     // Pillars, two depths, receding: dark bands with a lit edge toward the well.
     for (int k = 0; k < 2; ++k) {
         float fk = float(k);
@@ -24,7 +24,7 @@ void main() {
             float band = 1.0 - smoothstep(0.7, 1.0, d);
             c *= 1.0 - 0.8 * band;
             float edge = exp(-pow((x - side * (px * aspect * 0.9 - wpx * 0.85)) / (wpx * 0.25), 2.0));
-            c += uBg1.rgb * 1.4 * edge * band * (1.0 - fk * 0.4);
+            c += uBg1.rgb * 0.7 * edge * band * (1.0 - fk * 0.4);
         }
     }
     // The ceiling's dark and the floor's: the hall is seen by what the well lights.

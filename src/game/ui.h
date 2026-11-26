@@ -34,6 +34,8 @@ public:
     // A HUD element for the layout lint (the boon tray, the tide counter): inside the safe area and clear of the others.
     void note(const Rect& r, const char* label) { record(r, label, 0, 0, 0, false); }
 
+    // A control held down right now (on-screen buttons that repeat while held).
+    bool held(const char* label) const;
     // Hit test against the controls drawn last frame.
     bool hitsControl(float x, float y) const;
     const UiControl* find(const char* label) const;

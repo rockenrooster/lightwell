@@ -1,0 +1,126 @@
+#include "game/feedback.h"
+
+#include <cmath>
+
+#include "audio/synth.h"
+#include "core/clock.h"
+#include "core/tuning.h"
+
+namespace lw {
+
+using namespace audio;
+
+namespace {
+int popcount(u32 m) {
+    int n = 0;
+    while (m) {
+        m &= m - 1;
+        ++n;
+    }
+    return n;
+}
+}  // namespace
+
+void Feedback::play(int sound, float gain, float pan, float pitch, i64 atSample) {
+    if (!sound_ || !mixer_) return;
+    mixer_->play(sound, gain * tune.effectsLevel, pan, pitch, atSample);
+}
+
+void Feedback::haptic(int kind) {
+    if (!haptics_ || pendingCount_ >= 16) return;
+    const double now = nowSeconds();
+    if (kind == kHapticLight && now - lastHaptic_ < 0.06) return;  // a light tick at most every 60 ms
+    lastHaptic_ = now;
+    pending_[pendingCount_++] = kind;
+}
+
+int Feedback::takeHaptics(int* out, int max) {
+    const int n = minv(max, pendingCount_);
+    for (int i = 0; i < n; ++i) out[i] = pending_[i];
+    pendingCount_ = 0;
+    return n;
+}
+
+void Feedback::uiTap() { play(kSndUiPress, 0.8f, 0, 1, -1); }
+void Feedback::uiBack() { play(kSndUiBack, 0.8f, 0, 1, -1); }
+
+void Feedback::onTick(const sim::World& w, i64 anchor) {
+    if (!mixer_) return;
+    // The bar's chord (TECH_SPEC 7.5): every sound the player makes is pitched to it.
+    int chord[4], root;
+    mixer_->chord(chord, root);
+    auto ratio = [&](int tone, int octave) {
+        const float midi = float(root + chord[tone & 3] + 12 * octave);
+        return midiHz(midi) / kRefHz;
+    };
+    auto sampleOf = [&](i32 atTick, i32 atSub) { return anchor + i64(atTick - 1) * 800 + i64(atSub); };
+    static int plucks = 0;
+    for (int e = 0; e < w.eventCount; ++e) {
+        const sim::Event& ev = w.events[e];
+        switch (ev.type) {
+            case sim::EvMoved: play(kSndTick, 0.5f, float(w.ax) / 4.0f - 1.0f, 1.0f, -1); break;
+            case sim::EvTurned: play(kSndPluck, 0.45f, float(w.ax) / 4.0f - 1.0f, ratio(plucks++, 0), -1); break;
+            case sim::EvBlocked: play(kSndTick, 0.25f, 0, 0.7f, -1); break;
+            case sim::EvLocked: {
+                // A glass knock pitched to the chord's root, lower the lower it lands; a SLAM an octave down with a thud.
+                const int h = w.height();
+                if (ev.a) {
+                    play(kSndSlam, 0.9f, 0, ratio(0, 0), -1);
+                    haptic(kHapticMedium);
+                } else {
+                    play(kSndKnock, 0.7f, 0, ratio(0, h > 9 ? 1 : 0), -1);
+                    haptic(kHapticLight);
+                }
+                break;
+            }
+            case sim::EvLit: {
+                // Sent ahead: the shatter and the chord's stab land on the burst's beat (TECH_SPEC 7.4); the hum rises to it.
+                const int rows = popcount(ev.mask);
+                const int size = clampv(rows, 1, 4) - 1;
+                const i64 at = sampleOf(ev.atTick, ev.atSub);
+                static int variant = 0;
+                play(kSndShatter0 + size * 3 + (variant++ % 3), 0.75f + 0.08f * float(size), 0, ratio(ev.a - 1, 0) * 0.5f + 0.5f, at);
+                mixer_->stab(rows, ev.a, at);
+                if (size >= 3) play(kSndCrash, 0.7f, 0, 1.0f, at);
+                play(kSndHum, 0.35f + 0.1f * float(rows), 0, ratio(0, 0) * (1.0f + 0.06f * float(rows - 1)), -1);
+                break;
+            }
+            case sim::EvBurst: haptic(ev.a >= 4 ? kHapticStrong : kHapticMedium); break;
+            case sim::EvFell: {
+                static int clinks = 0;
+                if (clinks++ % 2 == 0) play(kSndClink, 0.35f, 0, ratio(clinks / 2, 1), -1);
+                break;
+            }
+            case sim::EvGain: play(kSndGainClick, 0.4f, -0.6f, 1.0f + 0.04f * float(ev.a), -1); break;
+            case sim::EvArmed:
+                play(kSndArmed, 0.6f, 0, ratio(0, 1), -1);
+                haptic(kHapticLight);
+                break;
+            case sim::EvDropQueued: {
+                const i64 at = sampleOf(ev.atTick, ev.atSub);
+                play(kSndDropImpact, 1.0f, 0, 1.0f, at);
+                play(kSndCrash, 0.8f, 0, 1.0f, at);
+                mixer_->section(sim::DropTime, at);
+                break;
+            }
+            case sim::EvDropFired: haptic(kHapticStrong); break;
+            case sim::EvSection:
+                if (ev.a != sim::DropTime) mixer_->section(ev.a, -1);
+                break;
+            case sim::EvLevelUp: play(kSndLevelUp, 0.6f, 0, ratio(0, 0), -1); break;
+            case sim::EvTrack: mixer_->tempo(w.beatInc, w.track, sampleOf(ev.atTick, 800)); break;
+            case sim::EvDanger: mixer_->danger(ev.a); break;
+            case sim::EvEmpty: play(kSndEmpty, 0.8f, 0, ratio(0, 0), -1); break;
+            case sim::EvOver:
+                play(kSndTapeStop, 0.7f, 0, 1.0f, -1);
+                mixer_->over(-1);
+                haptic(kHapticStrong);
+                break;
+            default: break;
+        }
+    }
+    // The song's density follows the height (GAME_DESIGN 11.3: the arpeggio above height 6).
+    mixer_->level(float(w.height()) / 18.0f);
+}
+
+}  // namespace lw

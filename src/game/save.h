@@ -1,6 +1,6 @@
 #pragma once
-// The save (TECH_SPEC 7.3): save.txt in the preferences path, key=value lines, written atomically (tmp + rename). A
-// missing or damaged file means defaults and never stops the game.
+// The save (TECH_SPEC 9): save.txt in the preferences path, key=value lines, written atomically (tmp + rename). A missing
+// or damaged file means defaults and never stops the game.
 
 #include "core/types.h"
 
@@ -8,12 +8,19 @@ namespace lw {
 
 struct SaveData {
     int version = 1;
-    int level = 1;              // the level HOME shows
-    u8 stars[1000] = {};        // best stars per level (index = level - 1)
-    bool sound = true, music = true, haptics = true, autoFire = false, reduceEffects = false;
-    bool refresh60 = false;     // the one-way 60 Hz fallback (TECH_SPEC 5.10)
+    int furthestTrack = 1;      // the furthest Track reached (1..10): the Track strip offers 1..this
+    int startTrack = 1;         // the Track PLAY starts on
+    i64 best[10] = {};          // best score by start Track
+    int longestChain = 0, largestBurst = 0;
+    bool sound = true, music = true, haptics = true, reduceFlashing = false;
+    bool buttons = false;       // CONTROLS: false gestures, true on-screen buttons
+    int dragPct = 100;          // drag sensitivity, percent
+    int syncMs = 0;             // SOUND, SYNC (-150..150)
+    int tier = -1;              // LOOK, EFFECTS: -1 auto, 0 low, 1 medium, 2 high
+    int probedTier = -1;        // what the first launch's probe chose
+    bool noticeSeen = false;
+    bool refresh60 = false;     // the one-way 60 Hz fallback
     u32 hints = 0;              // bit per hint shown
-    int totalStars() const;
 };
 
 bool loadSave(const char* path, SaveData& out);  // false (and defaults) if missing or damaged

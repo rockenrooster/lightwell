@@ -33,10 +33,10 @@
     X(tapCells, 0.3f)                                                                                                 \
     X(softCells, 1.0f)          /* soft drop while the finger is this far below where it went down */                \
     /* ---- light and juice (GAME_DESIGN 8, 9) ---- */                                                               \
-    X(restCore, 1.8f)                                                                                                 \
+    X(restCore, 1.5f)                                                                                                 \
     X(fallCore, 4.6f)                                                                                                 \
     X(litCore, 6.0f)                                                                                                  \
-    X(coreSize, 0.28f)          /* half of the core box */                                                           \
+    X(coreSize, 0.11f)          /* half of the core's cross-section */                                                           \
     X(shaftLevel, 0.25f)                                                                                              \
     X(floorReflect, 0.55f)                                                                                            \
     X(grain, 1.5f)                                                                                                    \
