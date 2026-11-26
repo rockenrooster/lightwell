@@ -336,6 +336,10 @@ void Game::drawTitle(float dt) {
     formatThousands(save_.best[startTrack_ - 1], num, sizeof num);
     std::snprintf(best, sizeof best, "BEST %s", num);
     ui_.text(best, W * 0.5f, py + L.px(80), 15, kMuted);
+    if (platform::hasKeyboard() && !args_.picture[0]) {
+        ui_.text("ARROWS MOVE  -  UP TURN  -  SPACE SLAM", W * 0.5f, H - L.safe.bottom - L.px(44), 13, kMuted);
+        ui_.text("C KEEP  -  ENTER DROP  -  P PAUSE", W * 0.5f, H - L.safe.bottom - L.px(24), 13, kMuted);
+    }
     if (ui_.button("SETTINGS", centered(L, py + L.px(126), 220, 56))) {
         feedback_.uiTap();
         settingsReturn_ = Screen::Title;
@@ -681,7 +685,7 @@ void Game::flowStep() {
                 useBot_ = false;
                 check(tapLabel("RETRY"), "RESULTS has RETRY");
                 next();
-            } else if (flowWait_ > 60 * 120) {
+            } else if (flowWait_ > 60 * 120 && screenTime_ > 120.0f) {  // the rules run on the song clock, not frames
                 check(false, "the sloppy bot tops out");
                 next();
             }

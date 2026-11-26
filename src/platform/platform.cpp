@@ -31,6 +31,7 @@ EM_JS(double, lw_web_inset, (int side), {
     var v = ['--sat', '--sar', '--sab', '--sal'][side];
     return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(v)) || 0;
 });
+EM_JS(int, lw_web_fine_pointer, (), { return window.matchMedia('(pointer: fine)').matches ? 1 : 0; });
 EM_JS(void, lw_web_ready, (), {
     if (typeof window['lwReady'] === 'function') window['lwReady']();
 });
@@ -52,6 +53,7 @@ namespace lw::platform {
 #if defined(__EMSCRIPTEN__)
 
 bool isWeb() { return true; }
+bool hasKeyboard() { return lw_web_fine_pointer() != 0; }  // a mouse: a computer, so a keyboard
 
 void webCanvas(int& pxW, int& pxH, int& cssW, int& cssH, float& ratio, float insets[4]) {
     double w = 0, h = 0;
@@ -109,6 +111,11 @@ void persistFile(const char* path) {
 #else
 
 bool isWeb() { return false; }
+#if defined(__ANDROID__)
+bool hasKeyboard() { return false; }
+#else
+bool hasKeyboard() { return true; }
+#endif
 void webCanvas(int&, int&, int&, int&, float&, float*) {}
 void webReady() {}
 void restoreFile(const char*) {}

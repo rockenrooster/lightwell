@@ -37,6 +37,7 @@ constexpr const char* kReleasesUrl = "https://github.com/rockenrooster/lightwell
 // a phone's notch and home bar). webReady() hides the page's loading line. restoreFile() and persistFile() keep a small
 // file (the save) across visits in the browser's localStorage. Elsewhere isWeb() is false and the rest do nothing.
 bool isWeb();
+bool hasKeyboard();  // a computer (desktop, or a browser with a mouse): the title shows the keys
 void webCanvas(int& pxW, int& pxH, int& cssW, int& cssH, float& ratio, float insets[4]);
 void webReady();
 void restoreFile(const char* path);
