@@ -469,21 +469,36 @@ void Game::drawSettings(float dt) {
     const float usable = L.bottom() - L.top();
     uiTop_.rect(W * 0.5f, (L.top() + L.bottom()) * 0.5f, W - L.safe.left - L.safe.right - L.px(16), usable - L.px(16), L.px(24),
                 rgba(kInk, 238), rgba(kAccent, 60), L.px(1));
-    float y = L.top() + L.px(40);
-    ui_.text("SETTINGS", W * 0.5f, y, 26, kWhite);
-    const float rowH = 50, gap = usable / L.dp > 760 ? 10.0f : 6.0f;
-    y += L.px(46);
+    // Roomy: headings and a row each. Short (a landscape window, a 4:3 frame): no headings, two toggles a row, one credit
+    // line, so it fits in about 490 dp.
+    const bool roomy = usable / L.dp > 760;
+    const float rowH = roomy ? 50.0f : 48.0f, gap = roomy ? 10.0f : 8.0f;  // 48 dp targets, 8 dp apart at the least
+    float y = L.top() + L.px(roomy ? 40 : 30);
+    ui_.text("SETTINGS", W * 0.5f, y, roomy ? 26 : 22, kWhite);
+    y += L.px(roomy ? 46 : 40);
     bool changed = false;
     auto heading = [&](const char* s) {
+        if (!roomy) return;
         y += L.px(6);
         ui_.text(s, W * 0.5f - L.px(160), y, 13, kAccent, Align::Left);
         y += L.px(34);
     };
+    // Two toggles: one under the other, or side by side when short.
+    auto pair = [&](const char* a, bool& va, const char* b, bool& vb) {
+        if (roomy) {
+            if (ui_.toggle(a, centered(L, y, 330, rowH), va)) changed = true;
+            y += L.px(rowH + gap);
+            if (ui_.toggle(b, centered(L, y, 330, rowH), vb)) changed = true;
+        } else {
+            const Rect r = centered(L, y, 386, rowH);
+            const float half = (r.w - L.px(gap)) * 0.5f;
+            if (ui_.toggle(a, {r.x, r.y, half, r.h}, va)) changed = true;
+            if (ui_.toggle(b, {r.x + r.w - half, r.y, half, r.h}, vb)) changed = true;
+        }
+        y += L.px(rowH + gap);
+    };
     heading("SOUND");
-    if (ui_.toggle("MUSIC", centered(L, y, 330, rowH), save_.music)) changed = true;
-    y += L.px(rowH + gap);
-    if (ui_.toggle("EFFECTS", centered(L, y, 330, rowH), save_.sound)) changed = true;
-    y += L.px(rowH + gap);
+    pair("MUSIC", save_.music, "EFFECTS", save_.sound);
     {
         char b[32];
         std::snprintf(b, sizeof b, "SYNC %+d MS", save_.syncMs);
@@ -493,8 +508,7 @@ void Game::drawSettings(float dt) {
         y += L.px(rowH + gap);
     }
     heading("CONTROLS");
-    if (ui_.toggle("BUTTONS", centered(L, y, 330, rowH), save_.buttons)) changed = true;
-    y += L.px(rowH + gap);
+    pair("BUTTONS", save_.buttons, "HAPTICS", save_.haptics);
     {
         char b[32];
         std::snprintf(b, sizeof b, "DRAG %d%%", save_.dragPct);
@@ -503,8 +517,6 @@ void Game::drawSettings(float dt) {
         if (ui_.button("DRAG +", {W * 0.5f + L.px(101), y - L.px(24), L.px(64), L.px(48)}, Ui::kSecondary, 0.7f)) save_.dragPct = minv(200, save_.dragPct + 10), changed = true;
         y += L.px(rowH + gap);
     }
-    if (ui_.toggle("HAPTICS", centered(L, y, 330, rowH), save_.haptics)) changed = true;
-    y += L.px(rowH + gap);
     heading("LOOK");
     {
         static const char* names[4] = {"EFFECTS: AUTO", "EFFECTS: LOW", "EFFECTS: MEDIUM", "EFFECTS: HIGH"};
@@ -524,9 +536,13 @@ void Game::drawSettings(float dt) {
         saveNow();
     }
     (void)dt;
-    ui_.text("FONT: ROBOTO, APACHE 2.0.  SDL 3: ZLIB.", W * 0.5f, y + L.px(2), 11, kMuted);
-    ui_.text("SOUND, MUSIC AND ART MADE IN CODE.", W * 0.5f, y + L.px(20), 11, kMuted);
-    const float backY = minv(L.bottom() - L.px(44), y + L.px(76));
+    if (roomy) {
+        ui_.text("FONT: ROBOTO, APACHE 2.0.  SDL 3: ZLIB.", W * 0.5f, y + L.px(2), 11, kMuted);
+        ui_.text("SOUND, MUSIC AND ART MADE IN CODE.", W * 0.5f, y + L.px(20), 11, kMuted);
+    } else {
+        ui_.text("ROBOTO: APACHE 2.0. SDL 3: ZLIB.", W * 0.5f, y - L.px(6), 10, kMuted);
+    }
+    const float backY = minv(L.bottom() - L.px(44), y + L.px(roomy ? 76 : 36));
     if (ui_.button("BACK", centered(L, backY, 220, 56), Ui::kPrimary)) {
         feedback_.uiBack();
         setScreen(settingsReturn_);
@@ -688,6 +704,10 @@ void Game::flowStep() {
             } else if (flowWait_ > 60 * 120 && screenTime_ > 120.0f) {  // the rules run on the song clock, not frames
                 check(false, "the sloppy bot tops out");
                 next();
+            } else if (screenTime_ > 30.0f) {
+                // Some seeds outlast the sloppy bot: slam every shard where it arrives, a tower tops out in seconds.
+                useBot_ = false;
+                keyPresses_ |= sim::kPressSlam;
             }
             break;
         case 17:
