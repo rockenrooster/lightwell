@@ -581,7 +581,7 @@ void Game::update(float dt, float alpha) {
     if (overTime_ >= 0) {
         overTime_ += dt;
         // The lights go out over a bar, then the results; the attract run and benchmarks start again.
-        if (overTime_ > 2.2f) {
+        if (overTime_ > maxv(2.2f, 240.0f / float(sim::trackBpm(world_.track)) + 0.4f)) {
             if (mode_ == Mode::Bench || attract_ || args_.bot[0]) {
                 if (mode_ == Mode::Bench && !std::strcmp(args_.scenario, "bench_burst")) setupBenchBurst();
                 else newRun(attract_ ? 1 : world_.startTrack, false);

@@ -128,6 +128,8 @@ private:
     u32 litMask_ = 0;
     i32 litFrom_ = 0, litTo_ = 1;
     float slamStreak_ = 0;
+    float outT_ = -1;    // seconds since the run ended (the lights going out), -1 while it runs
+    float emptyT_ = -1;  // seconds of the empty well's rising ring, -1 when none
     float flashRow_ = 0;
     V3 flashCol_{1, 1, 1};
     V3 slamFrom_, slamTo_;

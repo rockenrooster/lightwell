@@ -68,6 +68,7 @@ void View::reset() {
     drawShard_ = -1;
     litMask_ = 0;
     shakePx = burstFlash = dropFlood = chainZoom = slamStreak_ = 0;
+    outT_ = emptyT_ = -1;
 }
 
 V3 View::cellColour(const sim::Cell& c) const {
@@ -213,6 +214,12 @@ void View::onTick(const sim::World& w) {
             case sim::EvFell:
                 if (fallN_ < kMaxFalls) fall_[fallN_++] = {u16(ev.v), float(ev.a), 0.0f, 0.0f};
                 break;
+            case sim::EvOver:
+                outT_ = 0;
+                break;
+            case sim::EvEmpty:
+                emptyT_ = 0;
+                break;
             default:
                 break;
         }
@@ -316,6 +323,8 @@ void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
     dropFlood = expDecay(dropFlood, dt, 0.9f);
     chainZoom = expDecay(chainZoom, dt, 1.2f);
     slamStreak_ = maxv(0.0f, slamStreak_ - dt / 0.1f);
+    if (outT_ >= 0) outT_ += dt;
+    if (emptyT_ >= 0 && (emptyT_ += dt) > 1.2f) emptyT_ = -1;
     if (fade_ < 1.0f) {
         // Two seconds of cross-fade toward the new Track's palette.
         const float k = minv(1.0f, dt / maxv(0.02f, 2.0f * (1.0f - fade_)));
@@ -379,6 +388,7 @@ void View::buildCells(const sim::World& w, float alpha) {
         return 0.0f;
     };
     const float litT = litMask_ ? clampv(float(w.tick - litFrom_) / float(maxv(1, litTo_ - litFrom_)), 0.0f, 1.0f) : 0.0f;
+    const float bar = 240.0f / float(sim::trackBpm(track_));
     const auto& G = w.grid;
     auto same = [&](int x, int y, u16 p) { return x >= 0 && x < kW && y >= 0 && y < kRows && G[y][x].piece == p; };
     auto taken = [&](int x, int y) { return x < 0 || x >= kW || y < 0 || (y < kRows && G[y][x].piece != 0); };
@@ -408,6 +418,7 @@ void View::buildCells(const sim::World& w, float alpha) {
             const float fl = flashOf(c.piece);
             float core = rest + (fallCore - rest) * fl * fl;
             if (lit) core = tune.litCore + 2.0f * litT;
+            if (outT_ >= 0) core *= 1.0f - clampv((outT_ - (1.0f - float(y) / float(kRows)) * bar * 0.85f) / (bar * 0.15f), 0.0f, 1.0f);
             const float dy = fallOffset(c.piece);
             CellInst& ci = wd.cells[wd.cellCount++];
             const V3 p = cellPos(float(x), float(y) + dy);
@@ -622,6 +633,22 @@ void View::buildLines(const sim::World& w) {
             havePrev = true;
         }
     }
+    // The empty well: a white ring rising from the floor to the oculus.
+    if (emptyT_ >= 0) {
+        const float u = emptyT_ / 1.2f, e = 1.0f - (1.0f - u) * (1.0f - u);
+        const float y = kFloorY + (kWellH + 2.0f) * e;
+        const V3 c = V3(1, 1, 1) * (2.2f * (1.0f - u));
+        V2 prev;
+        bool havePrev = false;
+        for (int k = 0; k <= 48; ++k) {
+            const float a = float(k) / 48.0f * 6.2832f;
+            V2 s;
+            if (!project(V3(std::cos(a) * (kWellHalfW + 0.3f), y, std::sin(a) * 1.0f), s)) continue;
+            if (havePrev) lines.line(prev, s, 1.6f * rf, c, c, kCapFlatStart | kCapFlatEnd);
+            prev = s;
+            havePrev = true;
+        }
+    }
     // The landing light: the outline of where the shard will rest, and a faint curtain down to it.
     if (w.hasActive && showFalling && w.landY != w.ay) {
         const sim::ShapeDef& d = sim::shapeDef(w.shape);
@@ -779,7 +806,9 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
     fu.accent = V4(accent_, 0);
     fu.glass = V4(look.glassRough, look.absorb, look.metal, look.dispersion);
     fu.glass2 = V4(look.bevel, 1.0f, tune.coreSize, look.frost);
-    fu.shaft = V4(look.shaftTop, look.shaftBottom, look.shaftLevel * (1.0f + (reduceFlashing ? 0.4f : 0.8f) * burstFlash), 0);
+    // At the top the shaft narrows to nothing over a bar.
+    const float out = outT_ >= 0 ? 1.0f - smoothstep(0.0f, 240.0f / float(sim::trackBpm(track_)), outT_) : 1.0f;
+    fu.shaft = V4(look.shaftTop * out, look.shaftBottom * out, out * look.shaftLevel * (1.0f + (reduceFlashing ? 0.4f : 0.8f) * burstFlash), 0);
     fu.well = V4(kWellHalfW, kWellH, w.danger ? (w.danger == 2 ? 1.0f : 0.6f) : 0.0f, dropFlood * (reduceFlashing ? 0.5f : 1.0f));
     fu.misc = V4(buildAmount, hallDim, time, float(look.feature));
 
