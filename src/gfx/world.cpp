@@ -125,7 +125,7 @@ bool WorldRenderer::init(int w, int h, const HdrFormat& fmt) {
     const char* solidS[] = {"uEnv", "uLightGrid", "uShadow", "uNoise"};
     const char* envS[] = {"uEnv"};
     const char* srcS[] = {"uSrc"};
-    const char* noiseS[] = {"uNoise"};
+    const char* shaftS[] = {"uNoise", "uShadow"};
     pCell_ = buildProgram("cell.vert", "cell.frag", cellS, 5);
     pSolid_ = buildProgram("solid.vert", "solid.frag", solidS, 4);
     pShadow_ = buildProgram("shadow.vert", "shadow.frag");
@@ -133,13 +133,14 @@ bool WorldRenderer::init(int w, int h, const HdrFormat& fmt) {
     pHall_ = buildProgram("fullscreen.vert", "hall.frag");
     pBlur_ = buildProgram("fullscreen.vert", "blur.frag", srcS, 1);
     pBack_ = buildProgram("fullscreen.vert", "back.frag", srcS, 1);
-    pShaft_ = buildProgram("shaft.vert", "shaft.frag", noiseS, 1);
+    pShaft_ = buildProgram("shaft.vert", "shaft.frag", shaftS, 2);
     pEnv_ = buildProgram("fullscreen.vert", "envgen.frag");
     if (!pCell_ || !pSolid_ || !pShadow_ || !pDebris_ || !pHall_ || !pBlur_ || !pBack_ || !pShaft_ || !pEnv_) return false;
     hallParams_ = glGetUniformLocation(pHall_, "uHall");
     blurDir_ = glGetUniformLocation(pBlur_, "uDir");
     solidMat_ = glGetUniformLocation(pSolid_, "uMat");
     shaftNear_ = glGetUniformLocation(pShaft_, "uNear");
+    shaftMarch_ = glGetUniformLocation(pShaft_, "uMarch");
     envFace_ = glGetUniformLocation(pEnv_, "uEnvFace");
 
     scratch_ = new MeshData;  // init only (half a megabyte)
@@ -319,7 +320,8 @@ void WorldRenderer::prepare(const WorldDraw& d, const Camera& cam, LineRenderer&
         envDirty_ = false;
     }
     uploadGrid(d);
-    // Pass 1: the shadow map (Medium and High).
+    // Pass 1: the shadow map (Medium and High). High marches the shaft through it (TECH_SPEC 5.6).
+    march_ = d.tier >= 2 && d.cellCount > 0;
     if (d.tier >= 1 && d.cellCount > 0) {
         shadow_.bind();
         glClearDepthf(1.0f);
@@ -380,6 +382,9 @@ void WorldRenderer::prepare(const WorldDraw& d, const Camera& cam, LineRenderer&
 void WorldRenderer::drawShaft(bool near) {
     glUseProgram(pShaft_);
     glUniform1f(shaftNear_, near ? 1.0f : 0.0f);
+    glUniform1f(shaftMarch_, march_ ? 1.0f : 0.0f);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, shadow_.depth);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, noiseTex_);
     glBindVertexArray(vaoEmpty_);

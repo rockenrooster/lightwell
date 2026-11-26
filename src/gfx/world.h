@@ -112,7 +112,8 @@ private:
     Target hall_[2], shadow_;
     GLuint env_ = 0, gridTex_ = 0, noiseTex_ = 0;
     GLuint pHall_ = 0, pBlur_ = 0, pBack_ = 0, pSolid_ = 0, pCell_ = 0, pShadow_ = 0, pDebris_ = 0, pShaft_ = 0, pEnv_ = 0;
-    GLint hallParams_ = -1, blurDir_ = -1, solidMat_ = -1, shaftNear_ = -1, envFace_ = -1;
+    GLint hallParams_ = -1, blurDir_ = -1, solidMat_ = -1, shaftNear_ = -1, shaftMarch_ = -1, envFace_ = -1;
+    bool march_ = false;
     GLuint vaoCell_ = 0, vboCellMesh_ = 0, iboCell_ = 0, vboCellInst_ = 0;
     GLuint vaoDebris_ = 0, vboDebrisMesh_ = 0, iboDebris_ = 0, vboDebrisInst_ = 0;
     GLuint vaoSolid_ = 0, vboSolid_ = 0, iboSolid_ = 0;
