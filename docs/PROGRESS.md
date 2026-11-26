@@ -17,7 +17,7 @@ working directly (no subagents).
 | P4 Audio | The band (ten songs), the glass set, timed one-shots, reverb, offline renders. **The owner's ears** | `captures/p4/*.wav` |
 | P5 The set | Ten Tracks as data (palette, glass, vault, song, vault feature); the attract run; the palette cross-fades over two seconds at a Track change | `captures/p5/tracks_sheet.png` |
 | P6 Polish | PC and browser parts done: icon, REDUCE FLASHING and the flash audit, the first-launch tier probe (Android), the marched shaft on High, the top (cores out top-down over a bar, shaft narrowing), the empty well's ring, the keys on a computer's title, the layout lint over every screen at the eight frames and four landscape windows (SETTINGS gets a short layout), sanitizers. **The device matrix, the probe's check and the soak wait for a phone; the feel sign-off waits for the owner** | `captures/icon_512.png`, `captures/p6/flash/` |
-| P7 Release and web | Not started; Netlify waits for the owner's yes | |
+| P7 Release and web | `docs/RELEASE_PIPELINE.md` and `docs/RELEASE_CHECKLIST.md` written; the local release APK checked (2.98 MB, not debuggable, 16 KB aligned). 1.0.0, the repository, the release and Netlify wait for the owner's yes | |
 
 ## Forked from
 

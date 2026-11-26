@@ -27,6 +27,10 @@ and `docs/TECH_SPEC.md` by section. The look target is `docs/concept/concept_gam
 | Serve it on port 8093 (RAVEFORM 8080, GLOWTIDE 8091, PAPERMARCH 8092) | `scripts\serve-web.ps1` (or `python -I -B tools\serve_web.py --port 8093`) |
 | The browser build in a headless, muted Chrome at an iPhone's size with touch | `node tools\web_check.mjs http://localhost:8093/ captures\web boot\|play\|flow\|reload` |
 | The release key (once; the owner runs it) | `scripts\release-key.ps1 [-SecretsOnly] [-NoBuild]` |
+| The layout lint on a screen (exit 7 on a problem). Frames: 1080x2400 540x1200 1080x2640 1080x1920 600x1024 1200x1920 1080x1440 1264x2780, and landscape windows with `--dp-scale 1` to `2` | `build\desktop-dev\lightwell.exe --picture screen_settings --lint --frames 20 --silent --offscreen --res 1080x1440` |
+| The flashing audit of a strip (150 frames at 60 Hz) | `lightwell.exe --picture drop --tier high --silent --offscreen --res 360x800 --frames 150 --strip 150 --strip-step 1 --screenshot captures\p6\flash\drop.png [--reduce-flashing]`, then `python -I -B tools\flash_audit.py drop captures\p6\flash` |
+| ASan + UBSan (tests and headless only) | `scripts\build-desktop.ps1 -Sanitize`; run `build\desktop-asan\lightwell_tests.exe` with llvm-mingw's `bin` first on PATH |
+| App icon and the browser's icons | `python -I -B tools\make_icon.py` |
 
 App arguments: `--scenario play|bench_idle|bench_burst|bench_play|sim_hash`, `--track N`, `--seed N`, `--bot
 play|sloppy|fast`, `--picture concept|track_N|danger|burst1|burst4|chain3|drop|track_change|hud_wide|screen_<notice|title|
