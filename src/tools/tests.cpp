@@ -10,19 +10,13 @@
 #include "core/rng.h"
 #include "core/tuning.h"
 #include "game/design_data.h"
+#include "tools/tests_sim.h"
 
-namespace {
+namespace lw::test {
 int g_failures = 0, g_checks = 0;
 }
-
-#define LW_CHECK(cond)                                                              \
-    do {                                                                            \
-        ++g_checks;                                                                 \
-        if (!(cond)) {                                                              \
-            ++g_failures;                                                           \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);             \
-        }                                                                           \
-    } while (0)
+using lw::test::g_checks;
+using lw::test::g_failures;
 
 using namespace lw;
 
@@ -92,6 +86,7 @@ int main(int argc, char** argv) {
     testArgs();
     testPng(dir);
     testPalettes();
+    runSimTests();
     std::printf("tests: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

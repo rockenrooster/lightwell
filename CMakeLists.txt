@@ -174,7 +174,7 @@ else()
   target_compile_options(lightwell_headless PRIVATE ${LW_WARN})
   target_link_options(lightwell_headless PRIVATE ${LW_STATIC_LINK})
 
-  add_executable(lightwell_tests ${LW_ROOT}/src/tools/tests.cpp ${LW_PURE_GAME_SRC})
+  add_executable(lightwell_tests ${LW_ROOT}/src/tools/tests.cpp ${LW_ROOT}/src/tools/tests_sim.cpp ${LW_PURE_GAME_SRC})
   target_link_libraries(lightwell_tests PRIVATE lw_sim lw_audio lw_core)
   target_compile_options(lightwell_tests PRIVATE ${LW_WARN})
   target_link_options(lightwell_tests PRIVATE ${LW_STATIC_LINK})

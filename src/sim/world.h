@@ -86,7 +86,7 @@ public:
     i8 landY = 0;       // where it would land (the landing light)
     u8 next[3] = {};
     bool hasKeep = false, keepLocked = false;
-    u8 keepShape = 0;
+    u8 keepShape = 0, keepHue = 0;
     i32 tick = 0;
     u32 beatPhase = 0, beatInc = 0;
     i32 beats = 0;            // beats since the run began
@@ -117,7 +117,7 @@ public:
 private:
     void emit(const Event& e);
     void deal();
-    bool arrive(int s);
+    bool arrive(int s, int hue);
     bool tryMove(int dx, int dy);
     bool tryTurn(int dir);
     void lock(bool slam, int rowsFallen);
