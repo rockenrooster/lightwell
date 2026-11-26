@@ -1,0 +1,81 @@
+# LIGHTWELL — Progress
+
+Read `PLAN.md` first. This file is the running record: phase status, what was measured, choices made for the owner,
+deviations from the specs, open questions. Newest information first within each section.
+
+## Phase status (2026-11-26)
+
+The owner set the goal "implement the plan to completion" on 2026-11-26 in the planning session; the executor is Opus 5.5
+working directly (no subagents).
+
+| Phase | Status | Notes |
+|---|---|---|
+| P0 Fork and bootstrap | Done on the PC and in the browser; **the device checks wait for a phone** | No phone was attached on 2026-11-26 (`adb devices` empty, no mDNS service): the Moto and tablet steps (install, capture, `bench_idle`, lifecycle) are not run. The dev APK builds |
+| P1 Look proof | The engine draws the concept frame on all three tiers on the PC and in the browser; strips of a 1-row and a 4-row burst, a chain and the Drop. **The look gate (the owner's eyes) and the Moto contract wait** | `captures/p1/tiers_vs_concept.png` |
+| P2 Rules and first playable | Rules, bot, tests, gestures, keys, song clock, view: playable on the PC and in the browser. **The game gate waits for the owner's play** | |
+| P3 Game loop and updater | Screens, HUD, save, hints, haptics hooks, flow test done; the repository, pipeline and the update's end-to-end proof wait for the owner's yes | |
+| P4 Audio | The band (ten songs), the glass set, timed one-shots, reverb, offline renders. **The owner's ears** | `captures/p4/*.wav` |
+| P5 The set | Ten Tracks as data (palette, glass, vault, song); the attract run | |
+| P6 Polish | Not started | |
+| P7 Release and web | Not started; Netlify waits for the owner's yes | |
+
+## Forked from
+
+- GLOWTIDE `main` at `dff405a` (2026-11-25): `CMakeLists.txt`, `cmake/`, `scripts/`, `tools/` (not `band_table.py`),
+  `web/`, `android/`, `.github/workflows/release.yml`, `assets/font/`, `src/core/`, `src/platform/`, `src/gfx/` (gl, shader,
+  target, text, the font atlas, debug_draw), `src/audio/` (rewritten since), `src/game/` (app, ui, save, bench, audio_out,
+  input, refresh; game, screens and pictures as skeletons), `shaders/` (prelude, text, debug, fullscreen). Committed
+  untouched as `1b97fc4`, then renamed (`glowtide` → `lightwell`, `GT_` → `LW_`, `gt` → `lw`, port 8091 → 8093).
+- RAVEFORM `main` at `6759ff5` (2026-11-25): `design/palettes.json`, `look.json`, `vector_font.txt` (copied unchanged,
+  turned into `src/game/design_data.h` by `tools/design_data.py`); `ApkUpdater.java`, `ApkInstallReceiver.java` (renamed;
+  `cleanup` called at start); the capsule, soft-light, bloom and composite designs, ported to OpenGL ES 3.0
+  (`src/gfx/lines`, `post`, `shaders/capsule.*`, `glow.*`, `bloom_*.frag`, `composite.frag`); the stroke font reader.
+
+## Choices made for the owner
+
+- PLAN 2's decisions kept as proposed (the owner set the goal without changing them): the name LIGHTWELL, the vault and
+  glass look, the four rule twists, the fork. `git init` done locally.
+- The palette's three shard hues are the three of five `enemyCandidates` farthest apart round the hue wheel that pass
+  RAVEFORM's selection rule. Track 1 got magenta `#db6ffb`, sky blue `#51bcfb` and teal `#2bdcb3` (GAME_DESIGN 8.3 had
+  guessed blue `#6589fc`; the rule chose the farther sky blue).
+- The floor's mirror is a screen-space reflection in the composite (the image above the floor line, rippled, fading),
+  not a mirrored pass (TECH_SPEC 5.2 pass 3): the camera looks almost level, so it is the same picture for no extra pass.
+- The reverb is a small 8-line FDN written here (RAVEFORM's design), not RAVEFORM's `reverb.cpp`, which needs its music
+  data and FFT.
+- Design data is a generated header checked by `scripts\test.ps1` (`tools/design_data.py --check`), not JSON parsed at
+  start-up: no parser in the app.
+- The stroke font has no multiplication sign: the HUD writes `X2 CHAIN` and `X2` in Drop Time.
+- The burst's light on the vault is its row's colour, strongest near the row (a global white flash washed the frame grey:
+  dark share 0.09 against the concept's 0.27).
+- The Drop fires on the next beat (GAME_DESIGN 5.5); the band restarts its bar there, so the song's Drop lands on it.
+- A tick of the rules is 800 samples at 48 kHz; the band's beat phase is the rules' (u64, 800 × 2^32 a beat).
+
+## Measured (PC and browser; no device yet)
+
+| What | Value |
+|---|---|
+| Concept picture, engine at High / Medium / Low (1080 × 2400) | dark share 0.253 / 0.270 / 0.289; mean luminance 0.298 / 0.289 / 0.280 (concept painting 0.266 / 0.259) |
+| `bench_play` on the PC (desktop timing is informational; a hidden window is throttled to ~30 Hz) | heap allocations a frame 0, draw calls 39, the rules' tick 0.01 ms P95 |
+| Browser (headless Chrome, 390 × 844 CSS px at 3x, this PC's GPU) | 56 frames a second playing; HDR target R11F_G11F_B10F; save in localStorage; flow test 34/34 |
+| Rules | `--sim stats --seeds 10 --minutes 15 --policy play`: 44 rows a minute, the play bot reaches level 40 in about 9 minutes; chains follow 8% of bursts (2: 300, 3: 26, 4+: 4 over 10 runs); 2.8 Drops a run; the sloppy bot tops out in about 35 s |
+| Audio renders (`captures/p4`) | Track 1 warm / bright / hard: -18.4 / -18.0 / -17.7 LUFS, true peak -3.0 / -2.8 / -2.6 dBTP, 56 / 53 / 50% of the energy above 300 Hz; chain -19.5 LUFS; no clipping |
+| Glass bank build | 791 ms in the browser on this PC |
+| Tests | 1474 checks pass; determinism over 10 minutes; seed 1's hash after 10,000 ticks `18172b38b3b1b6ac` |
+
+## Deviations
+
+- TECH_SPEC 5.2's mirror pass (3) is the composite's screen-space floor (above).
+- TECH_SPEC 5.4's environment cube is 8-bit, stored as sqrt(c / 4), mipmapped by the driver; it is drawn in the first
+  `prepare()` after `setLook` (WebGL refuses a draw before the Frame block has a buffer).
+- The core's half size is 0.11 of a cell (GAME_DESIGN 8.3 said a box 0.56 across): at 0.28 the cores read as white slabs
+  over the whole cell; at 0.11 they are neon bars in thick glass, as the concept shows. `restCore` 1.5 (was 1.8).
+- The chains share (8% of bursts for the play bot) is under GAME_DESIGN's one in ten: the bot plays flat and leaves few
+  holes. Reported for the P2 checkpoint, not changed.
+
+## Open questions for the owner
+
+1. The look gate (P1): is `captures/p1/concept_high.png` (and the build) the spectacle you asked for?
+2. The game gate (P2): bursts on the beat, break and fall, the well's size, the gestures, the Drop.
+3. The repository (P3): create the public `rockenrooster/lightwell` and push? Then the release key (`scripts\release-key.ps1`).
+4. The three takes of Track 1 (P4): warm, bright or hard?
+5. The phones: none was attached on 2026-11-26; the device checks run when one is.

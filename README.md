@@ -1,42 +1,36 @@
 # LIGHTWELL
 
-A one-thumb portrait game for Android: hold and drag to aim a lantern that pours a stream of light-wisps up a
-causeway. Multiply gates (×2 … ×5) turn a trickle into a flood, divide gates (÷2, ÷3) waste it, and the gloom's crowd
-comes down to meet you. Flood the spire to win; let the glooms reach your lantern and the light goes out.
+A falling-block puzzle for Android and the browser, played inside a shaft of light. In a dark vault stands the well, nine
+cells wide and eighteen tall. Shards of thick glass with burning cores fall into it. Fill a row and it lights white-hot; on
+the song's next beat it bursts, and what stood above does not slide down as one slab: every piece breaks where it was cut
+and its fragments fall on their own, so one burst can set off the next. Bursts fill GAIN; at full GAIN fire the Drop, and
+the bottom of the well is blown out on the downbeat while the song lets go for eight bars at double score. Ten Tracks of
+forty rows, each with its own palette, glass, vault and song; then the encore.
 
-Crystal geodes on the lane hold boons for the level (more lanterns, a faster or brighter stream, a kindled lane, a
-ward, a comet, a hush); hoppers, breathing gates, sliding walls and side doors move the lane; holdouts, colossi, twin
-spires, festivals and four bosses break up the sieges, and twists turn a level halfway through. 600 levels, no two
-alike within forty of each other, twelve set pieces among them, then the game goes on with mirrored replays. Ten
-worlds of ten levels, each with its own colours, sky, props, music and a kind of lane it leans to. Every sound, the
-music, the meshes and the font atlas are made in code.
+Everything you hear and see is made in code: the glass, the vault, the light, every sound and all the music.
 
-**Download:** [the latest build](https://github.com/rockenrooster/lightwell/releases/latest/download/lightwell.apk)
-(Android 10 or later, 64-bit ARM, OpenGL ES 3.0). On the phone, open the downloaded file; Android asks once to allow
-installs from the browser. Every push to `main` builds a new release ([all builds](https://github.com/rockenrooster/lightwell/releases)),
-and the game shows an UPDATE button on its home screen when a newer one is out.
+**Download (once the repository is public):** the latest build at
+`https://github.com/rockenrooster/lightwell/releases/latest/download/lightwell.apk` (Android 10 or later, 64-bit ARM,
+OpenGL ES 3.0). The game shows an UPDATE pill on its title when a newer build is out and installs it in the app.
 
-**In a browser (iPhone, iPad, a PC):** play it at https://lightwell.netlify.app: the same game built with Emscripten for
-WebAssembly and WebGL 2. In Safari, Share, then Add to Home Screen, gives it the whole screen. Progress is kept in the
-browser. To serve it from a PC instead, `scripts\build-web.ps1` then `scripts\serve-web.ps1`; a phone on the same network
-opens the address it prints.
+**Controls.** Touch: drag sideways to move, tap the right half to turn clockwise and the left half counter-clockwise, flick
+down to SLAM, flick up to KEEP, hold a finger low to drop softly, tap DROP when it glows gold. Keys: arrows, Up or X and Z
+to turn, Space to SLAM, C to KEEP, Enter to fire the Drop, Esc to pause.
 
 ## Building
 
-C++20, SDL 3, OpenGL ES 3.0. Windows with PowerShell 7 is the development host (the scripts in `scripts\`); GitHub's Linux
-runner builds the releases (`.github/workflows/release.yml`).
+Windows, PowerShell 7, from the repository root (`CLAUDE.md` has every command):
 
-| Task | Command |
-|---|---|
-| Third-party sources (SDL, pinned) | `scripts\fetch-deps.ps1` (Linux: `scripts/fetch-deps.sh`) |
-| Desktop build and tests | `scripts\build-desktop.ps1`, `scripts\test.ps1` |
-| The APK | `scripts\build-android.ps1 -Config dev\|release` |
-| The browser build, and serving it to phones on this network | `scripts\build-web.ps1`, `scripts\serve-web.ps1` |
+```powershell
+scripts\fetch-deps.ps1          # SDL 3, cloned from the local GLOWTIDE/RAVEFORM checkout
+scripts\build-desktop.ps1 -Config dev
+scripts\test.ps1
+scripts\build-android.ps1 -Config dev
+scripts\build-web.ps1
+```
 
-`CLAUDE.md` lists every command; `docs/PLAN.md`, `docs/GAME_DESIGN.md` and `docs/TECH_SPEC.md` are the design;
-`docs/PROGRESS.md` records what was built, measured and decided; `docs/RELEASE_PIPELINE.md` the releases and the updater.
+## Credits and licences
 
-## Licences
-
-LIGHTWELL's own code and assets carry no licence yet (all rights reserved). Third-party: SDL 3 (zlib), Roboto (Apache
-2.0, only a baked atlas ships). See `docs/LICENSES.md`.
+LIGHTWELL's engine shell is forked from GLOWTIDE, its look (palettes, the "RF Cut" stroke font, the light primitives, the
+bloom and the composite) and its in-app updater from RAVEFORM; all three are the same owner's games. Third-party: SDL 3
+(zlib licence), Roboto Black (Apache 2.0, from the Android SDK). See `docs/LICENSES.md`.
