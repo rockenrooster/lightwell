@@ -20,6 +20,7 @@ function Step([string]$Name, [scriptblock]$Body) {
 }
 
 Step 'design data is current (tools/design_data.py)' { python -I -B (Join-Path $LW_ROOT 'tools\design_data.py') --check }
+Step 'song data is current (tools/songs.py)' { python -I -B (Join-Path $LW_ROOT 'tools\songs.py') --check }
 Step 'unit tests' { & (Join-Path $bin 'lightwell_tests.exe') $out }
 Step 'png opens in PIL' { python -I -B -c "import sys; from PIL import Image; im = Image.open(sys.argv[1]); im.load(); assert im.size == (3, 2) and im.getpixel((2, 1))[0] == 200, im.getpixel((2, 1))" (Join-Path $out 'test_png.png') }
 $headless = Join-Path $bin 'lightwell_headless.exe'

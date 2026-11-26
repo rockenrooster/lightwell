@@ -16,7 +16,8 @@ and `docs/TECH_SPEC.md` by section. The look target is `docs/concept/concept_gam
 | A picture or a strip (PC) | `scripts\run-desktop.ps1 -NoBuild -Res 1080x2400 -Screenshot captures\x.png -Frames 40 -AppArgs '--picture concept --tier high [--strip 8 --strip-step 4]'`; strips tiled by `python -I -B tools\contact.py strip out.png x.png` |
 | Light numbers of a picture (dark share, luminance) | `python -I -B tools\look_stats.py x.png [--compare docs\concept\concept_gameplay.png]` |
 | The rules without a window | `build\desktop-dev\lightwell_headless.exe --sim determinism\|soak\|stats [--minutes M] [--seeds N] [--policy play\|sloppy\|fast] [--track T] [--set name=value]` |
-| Offline audio and its numbers | `lightwell_headless --render-audio track\|sfx\|chain\|danger\|over\|click --track N [--take warm\|bright\|hard] --out x.wav`; `python -I -B tools\wav_metrics.py x.wav` |
+| Offline audio and its numbers (the band is RAVEFORM's voices and mix, `src/audio/band.cpp`; three sounds as RAVEFORM's) | `lightwell_headless --render-audio track\|sfx\|chain\|danger\|over\|click --track N [--take club\|arcade\|velvet] --out x.wav`; `python -I -B tools\wav_metrics.py x.wav` |
+| The ten songs' data (RAVEFORM's format: per chord bass, pad, stab and a 16-step arpeggio; velocity patterns; bass lines) into `src/audio/songs.inc`; `--check` in `scripts\test.ps1` | `python -I -B tools\songs.py [--check]` |
 | Design data from RAVEFORM's files (`design/`) into `src/game/design_data.h` | `python -I -B tools\design_data.py [--check]` |
 | Build the APK (`$env:LW_APP_ID_SUFFIX = '.dev'`: `dev.lightwell.game.dev`, installs beside a GitHub build) | `scripts\build-android.ps1 [-Config dev\|debug\|release] [-Offline]` |
 | Install and launch on a device (lock, foreground checks) | `scripts\deploy-android.ps1 -Serial moto\|tablet\|<serial> [-NoBuild] [-AppArgs '...']` |

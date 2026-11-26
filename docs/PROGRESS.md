@@ -62,7 +62,7 @@ working directly (no subagents).
 | `bench_play` on the PC (desktop timing is informational; a hidden window is throttled to ~30 Hz) | heap allocations a frame 0, draw calls 39, the rules' tick 0.01 ms P95 |
 | Browser (headless Chrome, 390 × 844 CSS px at 3x, this PC's GPU) | 56 frames a second playing; HDR target R11F_G11F_B10F; save in localStorage; flow test 34/34 |
 | Rules | `--sim stats --seeds 10 --minutes 15 --policy play`: 44 rows a minute, the play bot reaches level 40 in about 9 minutes; chains follow 8% of bursts (2: 300, 3: 26, 4+: 4 over 10 runs); 2.8 Drops a run; the sloppy bot tops out in about 35 s |
-| Audio renders (`captures/p4`) | After the owner's "music is kind of annoying" (2026-11-26: the phrase varies, softer hats, pluck and lead): Track 1 warm / bright / hard -18.9 / -18.5 / -18.1 LUFS, true peak -2.0 / -1.9 / -1.7 dBTP, 51 / 49 / 46% of the energy above 300 Hz (before: -18.4 / -18.0 / -17.7, 56 / 53 / 50%); chain -19.5 LUFS; no clipping |
+| Audio renders (`captures/p4`), the band in RAVEFORM's sound (2026-11-26, the owner: "music is kind of annoying", then "for audio, think Raveform style") | Tracks 1-10: -14.5 to -16.2 LUFS, no clipping. Track 1 by RAVEFORM's `setlist.py` columns (dB of the mix: below 250 Hz / 250 Hz-2.5 kHz / 2.5-6 kHz / 6-16 kHz / phone band) -2.0 / -4.9 / -14.9 / -19.6 / -4.8 against RAVEFORM's First Light -2.2 / -4.6 / -13.6 / -18.1 / -4.2; Club / Arcade / Velvet -15.7 / -15.7 / -15.0 LUFS; chain -16.6 LUFS. The band renders 52x real time on one PC core |
 | Glass bank build | 791 ms in the browser on this PC |
 | Flash audit (`tools/flash_audit.py`, 150 frames at 60 Hz, High) | swings in a second, off / on: `burst4` 2 / 2, `drop` 3 / 0 (brightness 0.24-0.54 / 0.24-0.42), `track_change` 0 / 0: passes both ways |
 | Sanitizers (`build-desktop -Sanitize`: ASan + UBSan) | no report: 1474 checks, a soak to level 40 (8.8 min), determinism (same hash), an audio render |
@@ -83,5 +83,7 @@ working directly (no subagents).
 1. The look gate (P1): is `captures/p1/concept_high.png` (and the build) the spectacle you asked for?
 2. The game gate (P2): bursts on the beat, break and fall, the well's size, the gestures, the Drop.
 3. The repository (P3): create the public `rockenrooster/lightwell` and push? Then the release key (`scripts\release-key.ps1`).
-4. The three takes of Track 1 (P4): warm, bright or hard?
+4. The sound (P4): the band now plays RAVEFORM's three sounds, Club (the default), Arcade and Velvet
+   (`captures/p4/track1_club.wav`, `_arcade`, `_velvet`). Keep Club, pick another, or offer all three in SETTINGS as
+   RAVEFORM does?
 5. The phones: none was attached on 2026-11-26; the device checks run when one is.

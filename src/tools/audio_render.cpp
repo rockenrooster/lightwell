@@ -45,7 +45,8 @@ int renderAudio(const char* name, const char* out, float seconds, int track, con
         return 2;
     }
     const int rate = 48000;
-    setTake(!std::strcmp(take, "bright") ? 1 : !std::strcmp(take, "hard") ? 2 : 0);
+    // RAVEFORM's three sounds: club (the reference), arcade (bright), velvet (soft).
+    setTake(!std::strcmp(take, "arcade") || !std::strcmp(take, "bright") ? 1 : !std::strcmp(take, "velvet") ? 2 : 0);
     static Mixer m;
     m.init(rate);
     const int bpm = sim::trackBpm(track);

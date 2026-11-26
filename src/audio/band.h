@@ -1,8 +1,11 @@
 #pragma once
-// The band (GAME_DESIGN 11.2, 11.3; TECH_SPEC 7.3): a step sequencer on sixteenths with swing, reading a Song, playing
-// synthesized voices on the audio thread: kick, snare or clap, hats, percussion, bass, pad, arpeggio (glass plucks), lead,
-// risers. Its beat phase is the rules' (the same increment a tick, anchored to the run's tick 0), so a burst scheduled on a
-// beat is on the band's beat. The song follows the play: Groove, Build, Drop, Break; danger's low-pass and heartbeat; the
+// The band (GAME_DESIGN 11.2, 11.3; TECH_SPEC 7.3) in RAVEFORM's sound (its design/music/README.md recipes and
+// patches.json numbers, the owner's ask of 2026-11-26): a step sequencer on sixteenths with swing playing RAVEFORM's voices
+// (a tuned kick with its click, a clap, the rolls' snare, six-square hats, a shaker, a saw-and-square bass with its sub, a
+// detuned saw pluck lead with a ping-pong delay, saw stabs, a four-note pad on a slow filter, a pulse, the Build's riser,
+// the Drop's impact), the kick's sidechain on every bus but the drums, section gains and a soft master. The songs are
+// LIGHTWELL's own (src/audio/songs.inc, from tools/songs.py). Its beat phase is the rules' (the same increment a tick,
+// anchored to the run's tick 0), so a burst scheduled on a beat is on the band's beat. Danger's low-pass and heartbeat; the
 // top's tape stop; the pause's pad.
 
 #include <atomic>
@@ -12,19 +15,10 @@
 namespace lw::audio {
 
 class Bank;
+struct Song;
 
-enum Layer { kLayKick, kLaySnare, kLayHat, kLayPerc, kLayBass, kLayPad, kLayArp, kLayLead, kLayers };
-
-struct Song {
-    int rootMidi;          // the key's root (D3 = 50)
-    int swingPct;          // 50 straight
-    i8 chords[4][6];       // a bar each: the chord's root (semitones from the key) then five tones from it (127 none)
-    const char* part[4][kLayers];  // [section][layer]: 16 steps; drums x X . ; notes 1 3 5 7 9 (chord tones), o (root up), . rest
-    float patch[kLayers];  // a layer's colour 0..1 (filter, drive, decay), by the take
-    float drive;           // the song's energy (the hats' level, the bass's grit)
-};
-const Song& songFor(int track);  // 1..10
-void setTake(int take);          // 0 warm, 1 bright, 2 hard (GAME_DESIGN 11.5)
+// The sound: 0 Club (RAVEFORM's reference), 1 Arcade (crisp and bright), 2 Velvet (deep and soft).
+void setTake(int take);
 
 struct BeatLevels {
     float kick = 0, snare = 0, hat = 0, bass = 0;
@@ -51,19 +45,72 @@ public:
     void chordNow(int out[4], int& root) const;
     BeatLevels levels() const;
 
+    enum Drum : u8 { kKick, kClap, kSnare, kHat, kOhat, kShaker, kPulse, kImpact, kHeart, kClick, kDrums };
+
 private:
-    struct Voice {
-        u8 layer = 255;
-        float freq = 0, glide = 0, age = 0, len = 0, vel = 0;
-        float ph[3] = {};
-        float lp = 0, bp = 0, hp = 0, env = 0;
-        u32 noise = 1;
-        bool open = false;
+    struct Biq {
+        float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+        float tick(float x) {
+            const float y = b0 * x + z1;
+            z1 = b1 * x - a1 * y + z2;
+            z2 = b2 * x - a2 * y;
+            return y;
+        }
     };
-    void trigger(int layer, int step, char c);
-    void note(int layer, float midi, float vel, float len);
-    void drum(int layer, float vel, bool open);
-    float renderVoice(Voice& v, float dt);
+    struct Svf {
+        float ic1 = 0, ic2 = 0, a1 = 1, a2 = 0, a3 = 0;
+        void set(float fc, float q, float rate);
+        float tick(float x) {
+            const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+            ic1 = 2 * v1 - ic1;
+            ic2 = 2 * v2 - ic2;
+            return v2;
+        }
+    };
+    struct Lead {
+        bool on = false;
+        u32 age = 0, len = 0;
+        float hz = 0, vel = 0, gl = 0, gr = 0, amp = 0;
+        float ph[3] = {};
+        Svf svf;
+    };
+    struct Bass {
+        bool on = false;
+        u32 age = 0, len = 0;
+        float hz = 0, vel = 0, amp = 0, rel = 1;
+        float ph[3] = {};
+        Svf svf;
+    };
+    struct Stab {
+        bool on = false;
+        u32 age = 0, len = 0;
+        int n = 0;
+        float hz[4] = {}, vel = 0, gl = 0, gr = 0, amp = 0;
+        float ph[8] = {};
+        Svf svf;
+    };
+    struct Pad {
+        bool on = false;
+        u32 age = 0, hold = 0;
+        float hz[4] = {}, level = 0, amp = 0;
+        float ph[2][8] = {};
+        Svf svf[2];
+        Biq hp[2];
+    };
+    struct Hit {
+        u8 kind = kDrums;  // kDrums: free
+        u32 age = 0;
+        float vel = 0, ph[6] = {}, freq = 0;
+        u32 noise = 1;
+        Biq f1, f2;
+    };
+    void step(int st);
+    void playLead(float midi, float vel);
+    void playBass(float midi, float vel, float steps);
+    void playStab(const u8* notes, int n, float vel);
+    void playPad(int chord, float level);
+    Hit* hit(Drum kind, float vel);
+    float stepSamples() const;
 
     int rate_ = 48000;
     const Song* song_ = nullptr;
@@ -79,11 +126,26 @@ private:
     float intensity_ = 0;
     float swingDelay_ = 0;          // samples a swung sixteenth waits
     int swingPending_ = -1;
-    Voice voices_[28];
-    float kickEnv_ = 0, snareEnv_ = 0, hatEnv_ = 0, bassEnv_ = 0;
-    float masterLp_[2] = {}, cutoff_ = 1;
-    float risers_ = 0;
+    float songT_ = 0;               // seconds of song (the lead's slow pan)
+
+    Lead lead_[12];
+    Bass bass_[4];
+    Stab stab_[6];
+    Pad pad_[3];
+    Hit hits_[20];
     u32 rng_ = 0x2468ACEu;
+    float duck_ = 0;                // the kick's sidechain, 1 on a kick
+    float riser_ = -1;              // the Build's riser: its seconds, -1 off
+    Svf riserSvf_;
+    float secGain_ = 0.84f;
+    // The lead's ping-pong delay (dotted eighths).
+    static constexpr int kDelayLen = 1 << 15;
+    float delayL_[kDelayLen] = {}, delayR_[kDelayLen] = {};
+    int delayPos_ = 0;
+    Biq masterHp_[2];
+    float masterLp_[2] = {};
+    float sendHp_[2] = {}, sendLp_[2] = {}, sendX_[2] = {};
+    float kickEnv_ = 0, snareEnv_ = 0, hatEnv_ = 0, bassEnv_ = 0;
     std::atomic<int> chordAtomic_{0};
     std::atomic<float> kickOut_{0}, snareOut_{0}, hatOut_{0}, bassOut_{0}, beatOut_{0}, barOut_{0};
 };
