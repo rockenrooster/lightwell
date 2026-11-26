@@ -126,6 +126,13 @@ bool Ui::button(const char* label, const Rect& r, Style style, float textScale) 
     return fired;
 }
 
+bool Ui::area(const char* label, const Rect& r) {
+    record(r, label, 0, kWhite, kInk, true);
+    const bool fired = released_ && !std::strcmp(releasedLabel_, label);
+    if (fired) released_ = false;
+    return fired;
+}
+
 bool Ui::toggle(const char* label, const Rect& r, bool& value) {
     const bool pressed = hot(r, label);
     const u32 fill = pressed ? kWhite : kInk;

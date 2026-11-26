@@ -1,5 +1,6 @@
 // Scripted pictures and strips (TECH_SPEC 8.1) and the graded benchmark's scene (PLAN 5).
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "core/log.h"

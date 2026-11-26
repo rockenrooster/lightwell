@@ -14,10 +14,7 @@
 #include "sim/bot.h"
 #include "sim/world.h"
 
-#if __has_include("tools/audio_render.h")
 #include "tools/audio_render.h"
-#define LW_HAVE_AUDIO_RENDER 1
-#endif
 
 using namespace lw;
 using namespace lw::sim;
@@ -187,9 +184,7 @@ int main(int argc, char** argv) {
     if (o.sim && !std::strcmp(o.sim, "determinism")) return simDeterminism(o);
     if (o.sim && !std::strcmp(o.sim, "soak")) return simSoak(o);
     if (o.sim && !std::strcmp(o.sim, "stats")) return simStats(o);
-#if defined(LW_HAVE_AUDIO_RENDER)
     if (o.render) return renderAudio(o.render, o.out, o.seconds, o.songTrack, o.take);
-#endif
     std::printf("lightwell_headless %s (%s): --sim determinism|soak|stats, --render-audio\n", LW_VERSION, LW_COMMIT);
     return o.sim || o.render ? 2 : 0;
 }

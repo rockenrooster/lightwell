@@ -9,7 +9,11 @@
 #include "core/png.h"
 #include "core/rng.h"
 #include "core/tuning.h"
+#include "audio/mixer.h"
 #include "game/design_data.h"
+#include "game/gesture.h"
+#include "game/save.h"
+#include "sim/world.h"
 #include "tools/tests_sim.h"
 
 namespace lw::test {
@@ -80,6 +84,100 @@ static void testPalettes() {
     LW_CHECK(std::strstr(design::kVectorFont, "A 00 05 16 46 40") != nullptr);
 }
 
+// A one-shot scheduled for a song sample starts on that sample (TECH_SPEC 7.4); the band's beat stays the rules' beat after
+// ten minutes (TECH_SPEC 7.2); a mix never allocates.
+static void testMixer() {
+    static audio::Mixer m;
+    m.init(48000);
+    m.setEnabled(true, false);
+    const i64 at = 48000 / 2 + 123;
+    m.play(audio::kSndClick, 1.0f, 0, 1, at);
+    static float buf[48000 * 2];
+    const u64 a0 = allocationCount();
+    m.mix(buf, 48000);
+    LW_CHECK(allocationCount() == a0);
+    int first = -1;
+    for (int i = 0; i < 48000 && first < 0; ++i)
+        if (std::fabs(buf[i * 2]) > 1e-4f) first = i;
+    LW_CHECK(first >= at - 1 && first <= at + 2);
+    // Ten minutes of the band at Track 6's tempo against the rules' beat phase, tick by tick at the end.
+    static audio::Mixer b;
+    b.init(48000);
+    b.setEnabled(false, true);
+    static sim::World w;
+    w.init(1, 6, sim::rulesFromTuning());
+    b.anchor(0, w.beatInc, 6);
+    static float blk[800 * 2];
+    for (int t = 0; t < 60 * 60 * 10; ++t) {
+        b.mix(blk, 800);
+        w.step(sim::Input{});
+    }
+    const float band = b.beatLevels().beatPhase;
+    const float rules = float(double(w.beatPhase) / 4294967296.0);
+    LW_CHECK(std::fabs(band - rules) < 1e-3f || std::fabs(band - rules) > 0.999f);
+}
+
+// GAME_DESIGN 4.1: a drag moves a column for every 0.9 of a cell; a short tap turns by the half it is on; a flick down SLAMs
+// and a gesture that moved never SLAMs; a flick up KEEPs; a finger held a cell below soft-drops.
+static void testGesture() {
+    Gesture g;
+    g.configure(100.0f, 1000.0f);
+    g.down(1, 300, 500, 0.0);
+    for (int k = 1; k <= 10; ++k) g.move(1, 300.0f + 20.0f * float(k), 500, 0.02 * k);
+    g.up(1, 500, 500, 0.3);
+    sim::Input in = g.take();
+    LW_CHECK(in.dragCols == 2 && in.presses == 0);
+    g.down(1, 800, 500, 1.0);
+    g.up(1, 802, 501, 1.1);
+    LW_CHECK(g.take().presses == sim::kPressCW);
+    g.down(1, 200, 500, 2.0);
+    g.up(1, 200, 500, 2.05);
+    LW_CHECK(g.take().presses == sim::kPressCCW);
+    g.down(1, 500, 300, 3.0);
+    g.move(1, 500, 400, 3.03);
+    g.move(1, 500, 620, 3.08);
+    g.up(1, 500, 650, 3.1);
+    LW_CHECK(g.take().presses == sim::kPressSlam);
+    g.down(1, 500, 700, 4.0);
+    g.move(1, 500, 560, 4.04);
+    g.move(1, 500, 380, 4.08);
+    g.up(1, 500, 370, 4.1);
+    LW_CHECK(g.take().presses == sim::kPressKeep);
+    g.down(1, 300, 300, 5.0);
+    g.move(1, 420, 300, 5.05);
+    g.move(1, 420, 700, 5.10);
+    in = g.take();
+    LW_CHECK(!(in.presses & sim::kPressSlam));
+    g.up(1, 420, 700, 5.2);
+    g.down(1, 500, 300, 6.0);
+    g.move(1, 500, 330, 6.2);
+    g.move(1, 500, 420, 6.6);
+    LW_CHECK(g.take().soft);
+    g.up(1, 500, 420, 6.7);
+}
+
+static void testSave(const char* dir) {
+    SaveData s;
+    s.furthestTrack = 7;
+    s.startTrack = 3;
+    s.best[2] = 123456789012LL;
+    s.syncMs = -40;
+    s.tier = 1;
+    s.buttons = true;
+    s.hints = 5;
+    char path[512];
+    std::snprintf(path, sizeof path, "%s/test_save.txt", dir);
+    LW_CHECK(writeSave(path, s));
+    SaveData r;
+    LW_CHECK(loadSave(path, r));
+    LW_CHECK(r.furthestTrack == 7 && r.startTrack == 3 && r.best[2] == 123456789012LL && r.syncMs == -40 && r.tier == 1 && r.buttons &&
+             r.hints == 5);
+    FILE* f = std::fopen(path, "wb");
+    std::fputs("furthest=99\n", f);
+    std::fclose(f);
+    LW_CHECK(!loadSave(path, r) && r.furthestTrack == 1);
+}
+
 int main(int argc, char** argv) {
     const char* dir = argc > 1 ? argv[1] : ".";
     testRng();
@@ -87,6 +185,9 @@ int main(int argc, char** argv) {
     testPng(dir);
     testPalettes();
     runSimTests();
+    testMixer();
+    testGesture();
+    testSave(dir);
     std::printf("tests: %d checks, %d failed\n", g_checks, g_failures);
     return g_failures ? 1 : 0;
 }

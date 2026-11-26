@@ -41,7 +41,7 @@ void Game::drawHud() {
     const design::Palette& pal = design::kPalettes[trackDef(world_.track).palette];
     VectorFont& font = renderer_.font();
     view_.miniCount = 0;
-    const bool playing = screen_ == Screen::Play || screen_ == Screen::Pause || mode_ == Mode::Picture || mode_ == Mode::Bench;
+    const bool playing = screen_ == Screen::Play || screen_ == Screen::Pause || mode_ == Mode::Bench;
     if (!playing) return;
     const float hudFade = screen_ == Screen::Pause ? 0.5f : 1.0f;
     // Where the well is on screen: the HUD's columns sit beside it in a wide window.
@@ -88,7 +88,7 @@ void Game::drawHud() {
             x += sw;
         }
         if (world_.section == sim::DropTime) {
-            std::snprintf(buf, sizeof buf, "\xC3\x97" "2  %d", (world_.sectionBeats + 3) / 4);
+            std::snprintf(buf, sizeof buf, "X2  %d", (world_.sectionBeats + 3) / 4);
             TextStyle g = tiny;
             g.top = g.bottom = design::kGold * 1.5f;
             font.draw(hud_, colL + pw * 0.5f + 10.0f * u, py + 5.0f * u, g, buf, TextAlign::Left);
@@ -114,7 +114,7 @@ void Game::drawHud() {
             View::Mini& m = view_.minis[view_.miniCount++];
             m = {keep.cx(), keep.cy(), 30.0f * u, world_.keepShape, world_.keepHue, world_.keepLocked ? 0.45f : 1.0f};
         }
-        if (screen_ == Screen::Play && mode_ == Mode::Play && !attract_ && ui_.button("#KEEP", keep, Ui::kRound)) keyPresses_ |= sim::kPressKeep;
+        if (screen_ == Screen::Play && mode_ == Mode::Play && !attract_ && ui_.area("#KEEP", keep)) keyPresses_ |= sim::kPressKeep;
         const Rect pr = hudPauseRect(L);
         const float nx = wide ? colR : pr.x - 12.0f * u - 48.0f * u, ny = wide ? top + 90.0f * u : top + 60.0f * u;
         font.draw(hud_, nx, (wide ? ny - 46.0f * u : top + 16.0f * u), lab, "NEXT", TextAlign::Center);
@@ -135,7 +135,7 @@ void Game::drawHud() {
         }
         hud_.line({pr.cx() - pr.w * 0.09f, pr.cy() - pr.w * 0.13f}, {pr.cx() - pr.w * 0.09f, pr.cy() + pr.w * 0.13f}, 1.6f * u, c, c);
         hud_.line({pr.cx() + pr.w * 0.09f, pr.cy() - pr.w * 0.13f}, {pr.cx() + pr.w * 0.09f, pr.cy() + pr.w * 0.13f}, 1.6f * u, c, c);
-        if (screen_ == Screen::Play && mode_ == Mode::Play && !attract_ && ui_.button("#PAUSE", pr, Ui::kRound)) {
+        if (screen_ == Screen::Play && mode_ == Mode::Play && !attract_ && ui_.area("#PAUSE", pr)) {
             feedback_.uiTap();
             setScreen(Screen::Pause);
         }
@@ -164,7 +164,7 @@ void Game::drawHud() {
         ds.top = ds.bottom = (world_.armed ? gold * 1.8f : gold * 0.45f) * hudFade;
         ds.skirt = world_.armed ? 4.0f * u : 0.0f;
         font.draw(hud_, cx, cy + 13.0f * u, ds, "DROP", TextAlign::Center);
-        if (screen_ == Screen::Play && mode_ == Mode::Play && !attract_ && ui_.button("#DROP", dr, Ui::kRound)) keyPresses_ |= sim::kPressDrop;
+        if (screen_ == Screen::Play && mode_ == Mode::Play && !attract_ && ui_.area("#DROP", dr)) keyPresses_ |= sim::kPressDrop;
     }
     // On-screen buttons (SETTINGS, CONTROLS, BUTTONS): left and right bottom left, the turns bottom right, SLAM above them.
     if (save_.buttons && screen_ == Screen::Play && mode_ == Mode::Play && !attract_) {
@@ -183,7 +183,7 @@ void Game::drawHud() {
             uiBatch_.rect(b.r.cx(), b.r.cy(), b.r.w, b.r.h, L.px(14), rgba(down ? kAccent : kInk, down ? 230 : 150), rgba(kAccent, 200),
                           L.px(1.5f));
             uiBatch_.text(b.glyph, b.r.cx(), b.r.cy(), L.px(26), rgba(down ? kInk : kWhite), rgba(kInk, 0), 0, Align::Center);
-            if (ui_.button(b.label, b.r, Ui::kRound)) {
+            if (ui_.area(b.label, b.r)) {
                 if (!std::strcmp(b.label, "#CW")) keyPresses_ |= sim::kPressCW;
                 if (!std::strcmp(b.label, "#CCW")) keyPresses_ |= sim::kPressCCW;
                 if (!std::strcmp(b.label, "#SLAM")) keyPresses_ |= sim::kPressSlam;
@@ -249,7 +249,7 @@ void Game::drawScreens(float dt) {
 
 void Game::drawNotice() {
     const Layout& L = layout_;
-    uiTop_.rect(float(L.w) * 0.5f, float(L.h) * 0.5f, float(L.w), float(L.h), 0, rgba(kInk, 225));
+    uiBatch_.rect(float(L.w) * 0.5f, float(L.h) * 0.5f, float(L.w), float(L.h), 0, rgba(kInk, 225));
     TextStyle t;
     t.cap = L.px(30);
     t.top = V3(1, 1, 1) * 1.2f;
@@ -457,8 +457,9 @@ void Game::drawSettings(float dt) {
     y += L.px(46);
     bool changed = false;
     auto heading = [&](const char* s) {
+        y += L.px(6);
         ui_.text(s, W * 0.5f - L.px(160), y, 13, kAccent, Align::Left);
-        y += L.px(26);
+        y += L.px(34);
     };
     heading("SOUND");
     if (ui_.toggle("MUSIC", centered(L, y, 330, rowH), save_.music)) changed = true;

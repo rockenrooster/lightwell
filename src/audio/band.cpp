@@ -271,7 +271,8 @@ float Band::renderVoice(Voice& v, float dt) {
             const float f = 44.0f + 115.0f * std::exp(-t / 0.035f);
             v.ph[0] += f * dt;
             const float env = std::exp(-t / (0.28f + 0.05f * take));
-            out = std::sin(kTau * v.ph[0]) * env * 0.95f + (t < 0.004f ? noise() * 0.4f : 0.0f);
+            out = std::sin(kTau * v.ph[0]) * env * 0.8f + std::sin(kTau * v.ph[0] * 2.0f) * env * env * 0.35f +
+                  (t < 0.006f ? noise() * 0.55f * (1.0f - t / 0.006f) : 0.0f);
             if (t > 0.6f) v.layer = 255;
             break;
         }
@@ -306,9 +307,9 @@ float Band::renderVoice(Voice& v, float dt) {
             v.ph[0] -= std::floor(v.ph[0]);
             v.ph[1] -= std::floor(v.ph[1]);
             const float saw = 2.0f * v.ph[0] - 1.0f, sq = v.ph[1] < 0.5f ? 1.0f : -1.0f;
-            const float x = saw * (0.6f + 0.2f * take) + sq * 0.5f;
+            const float x = saw * (0.8f + 0.2f * take) + sq * 0.3f;
             const float env = minv(1.0f, t * 300.0f) * (t < v.len ? 1.0f : std::exp(-(t - v.len) / 0.05f));
-            const float cut = (160.0f + 1000.0f * song_->patch[kLayBass] * std::exp(-t / 0.12f) + 300.0f * take) / float(rate_);
+            const float cut = (420.0f + 1400.0f * song_->patch[kLayBass] * std::exp(-t / 0.12f) + 400.0f * take) / float(rate_);
             v.lp += (x - v.lp) * minv(1.0f, cut * kTau);
             v.bp += (v.lp - v.bp) * minv(1.0f, cut * kTau);
             out = v.bp * env * 0.9f;
@@ -457,14 +458,14 @@ void Band::render(float* music, float* send, int frames, bool songRunning, const
             float x = renderVoice(v, dt);
             float gain = 1, pan = 0, sendAmt = 0.15f;
             switch (layer) {
-                case kLayKick: gain = 0.95f; sendAmt = 0.0f; break;
-                case kLaySnare: gain = 0.45f; pan = 0.05f; sendAmt = 0.35f; break;
-                case kLayHat: gain = 0.22f * s.drive; pan = 0.25f; sendAmt = 0.05f; break;
-                case kLayPerc: gain = 0.2f; pan = -0.3f; sendAmt = 0.2f; break;
-                case kLayBass: gain = 0.5f * duck; sendAmt = 0.0f; break;
-                case kLayPad: gain = 0.2f * duck; pan = 0.0f; sendAmt = 0.6f; break;
-                case kLayArp: gain = 0.22f; pan = 0.35f * std::sin(v.freq); sendAmt = 0.55f; break;
-                case kLayLead: gain = 0.25f; pan = -0.1f; sendAmt = 0.35f; break;
+                case kLayKick: gain = 0.55f; sendAmt = 0.0f; break;
+                case kLaySnare: gain = 0.55f; pan = 0.05f; sendAmt = 0.35f; break;
+                case kLayHat: gain = 0.36f * s.drive; pan = 0.25f; sendAmt = 0.05f; break;
+                case kLayPerc: gain = 0.28f; pan = -0.3f; sendAmt = 0.2f; break;
+                case kLayBass: gain = 0.32f * duck; sendAmt = 0.0f; break;
+                case kLayPad: gain = 0.42f * duck; pan = 0.0f; sendAmt = 0.6f; break;
+                case kLayArp: gain = 0.4f; pan = 0.35f * std::sin(v.freq); sendAmt = 0.55f; break;
+                case kLayLead: gain = 0.42f; pan = -0.1f; sendAmt = 0.35f; break;
                 case 8: gain = 0.6f; sendAmt = 0.0f; break;
                 case 9: gain = 0.5f; sendAmt = 0.0f; break;
                 default: break;

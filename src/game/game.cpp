@@ -411,7 +411,7 @@ void Game::tickRules() {
             case sim::EvBurst:
                 if (ev.b >= 2) {
                     char b[32];
-                    std::snprintf(b, sizeof b, "\xC3\x97%d CHAIN", ev.b);
+                    std::snprintf(b, sizeof b, "X%d CHAIN", ev.b);  // (the stroke font has no multiplication sign)
                     callout(b, V3(1, 0.85f, 0.4f));
                 } else if (ev.a >= 4) {
                     char b[32];
@@ -472,7 +472,7 @@ void Game::tickRules() {
 
 void Game::finishRun() {
     overTime_ = 0;
-    if (mode_ != Mode::Play || attract_ || useBot_) return;
+    if (mode_ != Mode::Play || attract_ || args_.bot[0]) return;  // (the flow test's bot counts: it plays the run)
     const int t = clampv(world_.startTrack, 1, 10) - 1;
     if (world_.score > save_.best[t]) save_.best[t] = world_.score;
     save_.longestChain = maxv(save_.longestChain, world_.longestChain);
@@ -544,7 +544,7 @@ void Game::update(float dt, float alpha) {
         overTime_ += dt;
         // The lights go out over a bar, then the results; the attract run and benchmarks start again.
         if (overTime_ > 2.2f) {
-            if (mode_ == Mode::Bench || attract_ || useBot_) {
+            if (mode_ == Mode::Bench || attract_ || args_.bot[0]) {
                 if (mode_ == Mode::Bench && !std::strcmp(args_.scenario, "bench_burst")) setupBenchBurst();
                 else newRun(attract_ ? 1 : world_.startTrack, false);
                 overTime_ = -1;

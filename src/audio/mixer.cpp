@@ -25,7 +25,7 @@ double steadyNow() {
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
-constexpr float kEffectsGain = 0.42f, kMusicGain = 0.55f;
+constexpr float kEffectsGain = 0.5f, kMusicGain = 0.85f;
 
 }  // namespace
 

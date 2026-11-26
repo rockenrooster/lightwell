@@ -1,8 +1,8 @@
 // Drives a headless, muted Chrome at an iPhone-sized touch viewport (390 x 844 CSS px, 3x) against LIGHTWELL's web build
 // (scripts\serve-web.ps1 serving it).
 //   node tools\web_check.mjs http://localhost:8093/ captures\web flow|play|reload
-// flow: the game's own flow test (--flow-test), its FLOW lines. play: HOME, the level selector, level 5 picked and
-// played by touch, frames a second, the save in localStorage. reload: that save read back, then an iPhone's notch and
+// flow: the game's own flow test (--flow-test), its FLOW lines. play: the notice, the title, PLAY, a run played by
+// touch (taps, drags, flicks), frames a second, the save in localStorage. boot: the page, the canvas, a picture. reload: that save read back, then an iPhone's notch and
 // home bar (safe-area insets 59 and 34 CSS px) reaching the game. Screenshots in the out folder.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -96,15 +96,20 @@ if (mode === 'boot') {
   await sleep(1500);
   console.log('canvas:', JSON.stringify(await evaluate(`(() => { const c = document.getElementById('canvas'); const r = c.getBoundingClientRect();
     return { css: [r.width, r.height], buffer: [c.width, c.height], status: getComputedStyle(document.getElementById('status')).display }; })()`)));
-  await shot('1_home');
-  await tap(50, 32);  // HOME's LEVEL chip
-  await sleep(500);
-  await shot('2_levels');
-  await tap(335, 108);  // level 5: the first row's fifth button (8 rows of 5 at 390 x 844)
-  await sleep(800);
-  await shot('3_home_level5');
-  await drag(195, 600, 140, 600, 4000);  // start the level and pour while steering left
-  await sleep(500);
+  await shot('1_notice');
+  await tap(195, 591);  // the notice's OK (390 x 844 CSS px)
+  await sleep(600);
+  await shot('2_title');
+  await tap(195, 430);  // PLAY
+  await sleep(1500);
+  // A few gestures (GAME_DESIGN 4.1): taps on each half (turns), a drag right, a flick down (SLAM).
+  for (let k = 0; k < 6; ++k) {
+    await tap(k % 2 ? 300 : 90, 500);
+    await drag(150, 500, 260, 500, 300);
+    await sleep(400);
+    await drag(195, 420, 195, 600, 80);
+    await sleep(900);
+  }
   await shot('4_play');
   console.log('frames a second while playing:', await fps());
   await sleep(20000);
