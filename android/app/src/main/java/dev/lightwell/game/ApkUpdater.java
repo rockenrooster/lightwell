@@ -1,5 +1,4 @@
-// The in-app updater (docs/RELEASE_PIPELINE.md), adapted from Trueform's docs/in-app-updater.md.
-package dev.glowtide.game;
+package dev.lightwell.game;
 
 import android.app.Activity;
 import android.app.PendingIntent;
@@ -32,8 +31,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Downloads the latest GitHub release's APK, checks it (size, SHA-256, same app, same signing key, newer version
- * code) and hands it to Android's installer, which asks the user to confirm. No browser, no storage permission.
+ * The in-app updater (2026-11-21; Trueform's, docs/in-app-updater.md in that project): downloads the latest GitHub release's
+ * APK, checks it (size, SHA-256, same app, same signing key, newer version code) and hands it to Android's installer, which
+ * asks the user to confirm. No browser, no storage permission.
  */
 public final class ApkUpdater {
     public interface Listener {
@@ -93,6 +93,13 @@ public final class ApkUpdater {
                 busy = false;
             }
         }, "apk-updater").start();
+    }
+
+    /** The app's start: the last attempt's download goes (installed or not, a release is about 8 MB in the cache). */
+    static void cleanup(Context c) {
+        if (busy) return;
+        File[] old = new File(c.getCacheDir(), "updates").listFiles();
+        if (old != null) for (File f : old) f.delete();
     }
 
     /** Also called by ApkInstallReceiver when the installer gives up. */

@@ -5,7 +5,7 @@
 
 #include "game/hud.h"
 
-namespace gt {
+namespace lw {
 
 struct UiControl {
     Rect r;
@@ -61,4 +61,4 @@ private:
     float holdTime_ = 0;
 };
 
-}  // namespace gt
+}  // namespace lw

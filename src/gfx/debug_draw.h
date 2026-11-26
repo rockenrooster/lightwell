@@ -4,7 +4,7 @@
 #include "gfx/gl.h"
 #include "core/types.h"
 
-namespace gt {
+namespace lw {
 
 struct DebugQuad {
     float x, y, dx, dy;  // centre and last step, pixels (top-left origin)
@@ -30,4 +30,4 @@ private:
     GLuint prog_ = 0, vao_ = 0, vbo_ = 0;
 };
 
-}  // namespace gt
+}  // namespace lw

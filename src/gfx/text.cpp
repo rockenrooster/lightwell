@@ -4,7 +4,7 @@
 
 #include <cstring>
 
-namespace gt {
+namespace lw {
 
 namespace {
 #include "gfx/font_atlas.inc"
@@ -150,4 +150,4 @@ float UiBatch::text(const char* s, float x, float y, float size, Rgba fill, Rgba
     return width;
 }
 
-}  // namespace gt
+}  // namespace lw

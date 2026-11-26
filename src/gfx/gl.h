@@ -11,15 +11,15 @@
 #endif
 
 // Constants outside ES 3.0 core that the debug callback uses (KHR_debug, same values on desktop GL).
-#define GT_GL_DEBUG_OUTPUT_SYNCHRONOUS 0x8242
-#define GT_GL_DEBUG_OUTPUT 0x92E0
-#define GT_GL_DEBUG_SEVERITY_HIGH 0x9146
-#define GT_GL_DEBUG_SEVERITY_MEDIUM 0x9147
-#define GT_GL_DEBUG_SEVERITY_LOW 0x9148
-#define GT_GL_DEBUG_SEVERITY_NOTIFICATION 0x826B
-#define GT_GL_CONTEXT_FLAGS 0x821E
+#define LW_GL_DEBUG_OUTPUT_SYNCHRONOUS 0x8242
+#define LW_GL_DEBUG_OUTPUT 0x92E0
+#define LW_GL_DEBUG_SEVERITY_HIGH 0x9146
+#define LW_GL_DEBUG_SEVERITY_MEDIUM 0x9147
+#define LW_GL_DEBUG_SEVERITY_LOW 0x9148
+#define LW_GL_DEBUG_SEVERITY_NOTIFICATION 0x826B
+#define LW_GL_CONTEXT_FLAGS 0x821E
 
-#define GT_GL_FUNCS(X)                                                                                         \
+#define LW_GL_FUNCS(X)                                                                                         \
     X(PFNGLACTIVETEXTUREPROC, glActiveTexture)                                                                 \
     X(PFNGLATTACHSHADERPROC, glAttachShader)                                                                   \
     X(PFNGLBINDBUFFERPROC, glBindBuffer)                                                                       \
@@ -97,15 +97,28 @@
     X(PFNGLVERTEXATTRIBDIVISORPROC, glVertexAttribDivisor)                                                     \
     X(PFNGLVERTEXATTRIBIPOINTERPROC, glVertexAttribIPointer)                                                   \
     X(PFNGLVERTEXATTRIBPOINTERPROC, glVertexAttribPointer)                                                     \
+    X(PFNGLDRAWBUFFERSPROC, glDrawBuffers)                                                           \
+    X(PFNGLDRAWELEMENTSINSTANCEDPROC, glDrawElementsInstanced)                                       \
+    X(PFNGLFRONTFACEPROC, glFrontFace)                                                               \
+    X(PFNGLGENERATEMIPMAPPROC, glGenerateMipmap)                                                     \
+    X(PFNGLINVALIDATEFRAMEBUFFERPROC, glInvalidateFramebuffer)                                       \
+    X(PFNGLPOLYGONOFFSETPROC, glPolygonOffset)                                                       \
+    X(PFNGLREADBUFFERPROC, glReadBuffer)                                                             \
+    X(PFNGLUNIFORM1FVPROC, glUniform1fv)                                                             \
+    X(PFNGLUNIFORM2FVPROC, glUniform2fv)                                                             \
+    X(PFNGLUNIFORM3FPROC, glUniform3f)                                                               \
+    X(PFNGLUNIFORM3FVPROC, glUniform3fv)                                                             \
+    X(PFNGLCLEARDEPTHFPROC, glClearDepthf)                                                           \
+    X(PFNGLTEXPARAMETERFPROC, glTexParameterf)                                                       \
     X(PFNGLVIEWPORTPROC, glViewport)
 
 #if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
-#define GT_GL_DECLARE(type, name) extern type name;
-GT_GL_FUNCS(GT_GL_DECLARE)
-#undef GT_GL_DECLARE
+#define LW_GL_DECLARE(type, name) extern type name;
+LW_GL_FUNCS(LW_GL_DECLARE)
+#undef LW_GL_DECLARE
 #endif
 
-namespace gt {
+namespace lw {
 
 // Resolves the entry points (desktop). Returns false and logs the first missing one. Android: always true.
 bool loadGl(void* (*getProc)(const char*));
@@ -115,4 +128,4 @@ int glDebugMessageCount();
 // glGetError once; logs and counts a non-zero result with `where`.
 void checkGl(const char* where);
 
-}  // namespace gt
+}  // namespace lw

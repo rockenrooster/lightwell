@@ -5,7 +5,7 @@
 
 #include "core/types.h"
 
-namespace gt::audio {
+namespace lw::audio {
 
 enum SoundId {
     kSndPip, kSndTick, kSndPff, kSndChip, kSndShatterSmall, kSndShatterBig, kSndThump, kSndCrack, kSndPopLow, kSndCoreHit,
@@ -48,4 +48,4 @@ void buildPad(int rate, const MusicStyle& m, std::vector<float>& dark, std::vect
 float midiHz(float midi);
 extern const int kLadderMidi[11];
 
-}  // namespace gt::audio
+}  // namespace lw::audio

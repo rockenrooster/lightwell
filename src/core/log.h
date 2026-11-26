@@ -1,7 +1,7 @@
 #pragma once
-// Logging: stdout on the desktop, logcat on Android. Tags: GLOWTIDE (everything), GTBENCH, GTSIM, GTLIFE, FLOW.
+// Logging: stdout on the desktop, logcat on Android. Tags: LIGHTWELL (everything), LWBENCH, LWSIM, LWLIFE, FLOW.
 
-namespace gt {
+namespace lw {
 
 enum class LogLevel { Info, Warn, Error };
 void logf(LogLevel level, const char* tag, const char* fmt, ...) __attribute__((format(printf, 3, 4)));
@@ -9,9 +9,9 @@ void logf(LogLevel level, const char* tag, const char* fmt, ...) __attribute__((
 // Warnings and errors logged so far (exit code 3 in debug builds counts GL messages separately).
 int logWarningCount();
 
-}  // namespace gt
+}  // namespace lw
 
-#define GT_LOG(...) ::gt::logf(::gt::LogLevel::Info, "GLOWTIDE", __VA_ARGS__)
-#define GT_WARN(...) ::gt::logf(::gt::LogLevel::Warn, "GLOWTIDE", __VA_ARGS__)
-#define GT_ERR(...) ::gt::logf(::gt::LogLevel::Error, "GLOWTIDE", __VA_ARGS__)
-#define GT_TAG(tag, ...) ::gt::logf(::gt::LogLevel::Info, tag, __VA_ARGS__)
+#define LW_LOG(...) ::lw::logf(::lw::LogLevel::Info, "LIGHTWELL", __VA_ARGS__)
+#define LW_WARN(...) ::lw::logf(::lw::LogLevel::Warn, "LIGHTWELL", __VA_ARGS__)
+#define LW_ERR(...) ::lw::logf(::lw::LogLevel::Error, "LIGHTWELL", __VA_ARGS__)
+#define LW_TAG(tag, ...) ::lw::logf(::lw::LogLevel::Info, tag, __VA_ARGS__)

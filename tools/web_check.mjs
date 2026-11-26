@@ -1,13 +1,15 @@
-// Drives a headless, muted Chrome at an iPhone-sized touch viewport (390 x 844 CSS px, 3x) against GLOWTIDE's web build
+// Drives a headless, muted Chrome at an iPhone-sized touch viewport (390 x 844 CSS px, 3x) against LIGHTWELL's web build
 // (scripts\serve-web.ps1 serving it).
-//   node tools\web_check.mjs http://localhost:8091/ captures\web flow|play|reload
+//   node tools\web_check.mjs http://localhost:8093/ captures\web flow|play|reload
 // flow: the game's own flow test (--flow-test), its FLOW lines. play: HOME, the level selector, level 5 picked and
 // played by touch, frames a second, the save in localStorage. reload: that save read back, then an iPhone's notch and
 // home bar (safe-area insets 59 and 34 CSS px) reaching the game. Screenshots in the out folder.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-const [, , base, outDir, mode = 'play'] = process.argv;
+const [, , base, outArg, mode = 'play'] = process.argv;
+const outDir = resolve(outArg);
 mkdirSync(outDir, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const port = 9300 + Math.floor(Math.random() * 400);
@@ -17,8 +19,9 @@ const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
   'about:blank'], { stdio: 'ignore' });
 
 let page;
-for (let i = 0; i < 100 && !page; ++i) {
-  try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch { await sleep(200); }
+for (let i = 0; i < 150 && !page; ++i) {
+  try { page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch { /* not up yet */ }
+  if (!page) await sleep(200);
 }
 if (!page) { console.log('no chrome'); process.exit(2); }
 const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -73,7 +76,16 @@ await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
 await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
 
-if (mode === 'flow') {
+if (mode === 'boot') {
+  // The page loads, the canvas has the device's pixel size, the renderer's HDR format, no error; a picture.
+  console.log('started:', await load('--silent'));
+  await sleep(2500);
+  console.log('canvas:', JSON.stringify(await evaluate(`(() => { const c = document.getElementById('canvas'); const r = c.getBoundingClientRect();
+    return { css: [r.width, r.height], buffer: [c.width, c.height], status: getComputedStyle(document.getElementById('status')).display }; })()`)));
+  console.log('frames a second:', await fps());
+  await shot('boot');
+  for (const l of logs) if (/EXCEPTION|error|stopped|renderer:|GL:|frame /i.test(l)) console.log(l);
+} else if (mode === 'flow') {
   console.log('started:', await load('--no-audio --flow-test'));
   const done = await waitLog(/FLOW done/, 8 * 60000);
   for (const l of logs) if (/FLOW (FAIL|done)|EXCEPTION|stopped/.test(l)) console.log(l);

@@ -1,5 +1,4 @@
-// The in-app updater (docs/RELEASE_PIPELINE.md), adapted from Trueform's docs/in-app-updater.md.
-package dev.glowtide.game;
+package dev.lightwell.game;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -7,7 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 
-/** The installer's answers: show its confirmation dialog, or report why it stopped. */
+/** The installer's answers to ApkUpdater: show its confirmation dialog, or report why it stopped. */
 public final class ApkInstallReceiver extends BroadcastReceiver {
     @Override
     @SuppressWarnings("deprecation")

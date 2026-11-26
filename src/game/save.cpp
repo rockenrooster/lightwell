@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace gt {
+namespace lw {
 
 int SaveData::totalStars() const {
     int t = 0;
@@ -85,4 +85,4 @@ bool writeSave(const char* path, const SaveData& s) {
     return std::rename(tmp, path) == 0;
 }
 
-}  // namespace gt
+}  // namespace lw

@@ -5,9 +5,8 @@
 #include <cstring>
 
 #include "core/log.h"
-#include "gfx/palette.h"
 
-namespace gt {
+namespace lw {
 
 void Ui::begin(UiBatch* b, const Layout& layout, float op) {
     batch = b;
@@ -179,22 +178,22 @@ int Ui::lint(const Layout& lay) const {
     for (int i = 0; i < prevCount_; ++i) {
         const UiControl& c = prev_[i];
         if (c.interactive && (c.r.w < minPx || c.r.h < minPx)) {
-            GT_WARN("lint: %s is %.0fx%.0f dp (under 48 dp)", c.label, double(c.r.w / lay.dp), double(c.r.h / lay.dp));
+            LW_WARN("lint: %s is %.0fx%.0f dp (under 48 dp)", c.label, double(c.r.w / lay.dp), double(c.r.h / lay.dp));
             ++problems;
         }
         if (c.r.x < lay.safe.left - 0.5f || c.r.x + c.r.w > float(lay.w) - lay.safe.right + 0.5f || c.r.y < lay.safe.top - 0.5f ||
             c.r.y + c.r.h > float(lay.h) - lay.safe.bottom + 0.5f) {
-            GT_WARN("lint: %s leaves the safe area", c.label);
+            LW_WARN("lint: %s leaves the safe area", c.label);
             ++problems;
         }
         if (c.interactive && c.textWidth > c.r.w - lay.px(12) + 0.5f) {
-            GT_WARN("lint: %s's text (%.0f px) is clipped by its control (%.0f px)", c.label, double(c.textWidth), double(c.r.w));
+            LW_WARN("lint: %s's text (%.0f px) is clipped by its control (%.0f px)", c.label, double(c.textWidth), double(c.r.w));
             ++problems;
         }
         if (c.interactive) {
             const float cr = contrast(hexColor(c.textColor), hexColor(c.fillColor));
             if (cr < 4.5f && c.label[0] != '#') {
-                GT_WARN("lint: %s's text contrast %.1f:1 (under 4.5:1)", c.label, double(cr));
+                LW_WARN("lint: %s's text contrast %.1f:1 (under 4.5:1)", c.label, double(cr));
                 ++problems;
             }
         }
@@ -203,13 +202,13 @@ int Ui::lint(const Layout& lay) const {
             const float gx = maxv(d.r.x - (c.r.x + c.r.w), c.r.x - (d.r.x + d.r.w));
             const float gy = maxv(d.r.y - (c.r.y + c.r.h), c.r.y - (d.r.y + d.r.h));
             if (!c.interactive && !d.interactive && c.label[0] == '#' && d.label[0] == '#' && maxv(gx, gy) < lay.px(4)) {
-                GT_WARN("lint: %s and %s overlap", c.label, d.label);
+                LW_WARN("lint: %s and %s overlap", c.label, d.label);
                 ++problems;
                 continue;
             }
             if (!c.interactive || !d.interactive) continue;
             if (maxv(gx, gy) < gapPx) {
-                GT_WARN("lint: %s and %s are closer than 8 dp", c.label, d.label);
+                LW_WARN("lint: %s and %s are closer than 8 dp", c.label, d.label);
                 ++problems;
             }
         }
@@ -217,4 +216,4 @@ int Ui::lint(const Layout& lay) const {
     return problems;
 }
 
-}  // namespace gt
+}  // namespace lw

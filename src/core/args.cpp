@@ -3,11 +3,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 
 #include "core/log.h"
 #include "core/tuning.h"
 
-namespace gt {
+namespace lw {
 
 namespace {
 
@@ -29,6 +30,12 @@ bool toFloat(const char* s, float& v) {
     return end != s && *end == 0;
 }
 
+bool oneOf(const char* v, std::initializer_list<const char*> ok) {
+    for (const char* s : ok)
+        if (!std::strcmp(s, v)) return true;
+    return false;
+}
+
 }  // namespace
 
 bool parseArgs(int argc, char** argv, Args& a) {
@@ -37,7 +44,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         const char* v = i + 1 < argc ? argv[i + 1] : nullptr;
         auto need = [&](void) -> bool {
             if (!v) {
-                GT_ERR("args: %s needs a value", k);
+                LW_ERR("args: %s needs a value", k);
                 return false;
             }
             ++i;
@@ -47,32 +54,20 @@ bool parseArgs(int argc, char** argv, Args& a) {
         float fv = 0;
         if (!std::strcmp(k, "--scenario")) {
             if (!need() || !copyStr(a.scenario, sizeof a.scenario, v)) return false;
-            const char* ok[] = {"play", "touch_test", "bench_idle", "bench_flood", "bench_play", "sim_hash"};
-            bool known = false;
-            for (const char* s : ok) known = known || !std::strcmp(s, a.scenario);
-            if (!known) {
-                GT_ERR("args: unknown scenario %s", a.scenario);
+            if (!oneOf(a.scenario, {"play", "bench_idle", "bench_burst", "bench_play", "sim_hash"})) {
+                LW_ERR("args: unknown scenario %s", a.scenario);
                 return false;
             }
-        } else if (!std::strcmp(k, "--level")) {
-            if (!need() || !toInt(v, iv) || iv < 1) return false;
-            a.level = int(iv);
+        } else if (!std::strcmp(k, "--track")) {
+            if (!need() || !toInt(v, iv) || iv < 1 || iv > 10) return false;
+            a.track = int(iv);
         } else if (!std::strcmp(k, "--seed")) {
             if (!need() || !toInt(v, iv)) return false;
             a.seed = iv;
-        } else if (!std::strcmp(k, "--recipe")) {
-            if (!need() || !toInt(v, iv) || iv < 0) return false;
-            a.recipe = int(iv);
-        } else if (!std::strcmp(k, "--world")) {
-            if (!need() || !toInt(v, iv) || iv < 1 || iv > 10) return false;
-            a.world = int(iv);
-        } else if (!std::strcmp(k, "--palette-alt")) {
-            if (!need() || !toInt(v, iv) || iv < 0 || iv > 2) return false;
-            a.paletteAlt = int(iv);
         } else if (!std::strcmp(k, "--bot")) {
             if (!need() || !copyStr(a.bot, sizeof a.bot, v)) return false;
-            if (std::strcmp(v, "greedy") && std::strcmp(v, "naive") && std::strcmp(v, "sweep") && std::strcmp(v, "idle")) {
-                GT_ERR("args: unknown bot %s", v);
+            if (!oneOf(v, {"play", "sloppy", "fast"})) {
+                LW_ERR("args: unknown bot %s", v);
                 return false;
             }
         } else if (!std::strcmp(k, "--picture")) {
@@ -84,7 +79,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
             if (!need() || !toInt(v, iv) || iv < 1) return false;
             a.frames = int(iv);
         } else if (!std::strcmp(k, "--strip")) {
-            if (!need() || !toInt(v, iv) || iv < 1 || iv > 600) return false;  // the flashing audit takes every frame
+            if (!need() || !toInt(v, iv) || iv < 1 || iv > 600) return false;
             a.strip = int(iv);
         } else if (!std::strcmp(k, "--strip-step")) {
             if (!need() || !toInt(v, iv) || iv < 1) return false;
@@ -103,7 +98,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         } else if (!std::strcmp(k, "--res")) {
             int w = 0, h = 0;
             if (!need() || std::sscanf(v, "%dx%d", &w, &h) != 2 || w < 64 || h < 64 || w > 8192 || h > 8192) {
-                GT_ERR("args: --res WxH");
+                LW_ERR("args: --res WxH");
                 return false;
             }
             a.resW = w;
@@ -117,7 +112,7 @@ bool parseArgs(int argc, char** argv, Args& a) {
         } else if (!std::strcmp(k, "--set")) {
             if (!need() || a.setCount >= 24 || !copyStr(a.sets[a.setCount], 64, v)) return false;
             if (!setTuningPair(v)) {
-                GT_ERR("args: --set %s: unknown name or bad value", v);
+                LW_ERR("args: --set %s: unknown name or bad value", v);
                 return false;
             }
             ++a.setCount;
@@ -129,8 +124,8 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.offscreen = true;
         } else if (!std::strcmp(k, "--no-hud")) {
             a.noHud = true;
-        } else if (!std::strcmp(k, "--reduce-effects")) {
-            a.reduceEffects = true;
+        } else if (!std::strcmp(k, "--reduce-flashing")) {
+            a.reduceFlashing = true;
         } else if (!std::strcmp(k, "--rebuild-gl-at")) {
             if (!need() || !toInt(v, iv) || iv < 1) return false;
             a.rebuildGlAt = int(iv);
@@ -143,14 +138,26 @@ bool parseArgs(int argc, char** argv, Args& a) {
             a.fps = fv;
         } else if (!std::strcmp(k, "--tone")) {
             a.tone = true;
-        } else if (!std::strcmp(k, "--alternate")) {
-            a.alternate = true;
         } else if (!std::strcmp(k, "--lint")) {
             a.lint = true;
         } else if (!std::strcmp(k, "--fresh")) {
             a.fresh = true;
+        } else if (!std::strcmp(k, "--tier")) {
+            if (!need()) return false;
+            if (!std::strcmp(v, "low")) a.tier = 0;
+            else if (!std::strcmp(v, "medium")) a.tier = 1;
+            else if (!std::strcmp(v, "high")) a.tier = 2;
+            else if (!std::strcmp(v, "auto")) a.tier = -2;
+            else return false;
+        } else if (!std::strcmp(k, "--fast-forward")) {
+            if (!need() || !toFloat(v, fv) || fv < 0) return false;
+            a.fastForward = fv;
+        } else if (!std::strcmp(k, "--script")) {
+            if (!need() || !copyStr(a.script, sizeof a.script, v)) return false;
+        } else if (!std::strcmp(k, "--mute")) {
+            if (!need() || !copyStr(a.mute, sizeof a.mute, v)) return false;
         } else {
-            GT_ERR("args: unknown argument %s", k);
+            LW_ERR("args: unknown argument %s", k);
             return false;
         }
     }
@@ -159,4 +166,4 @@ bool parseArgs(int argc, char** argv, Args& a) {
     return true;
 }
 
-}  // namespace gt
+}  // namespace lw

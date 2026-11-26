@@ -4,7 +4,7 @@
 
 #include "core/types.h"
 
-namespace gt {
+namespace lw {
 
 struct FontGlyph {
     u16 code, x, y, w, h;
@@ -58,4 +58,4 @@ const unsigned char* fontAtlas(int& w, int& h);
 float fontSpread();       // atlas px
 float fontAtlasPxPerEm();
 
-}  // namespace gt
+}  // namespace lw

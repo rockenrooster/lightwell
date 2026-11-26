@@ -9,7 +9,7 @@
 
 #include "audio/synth.h"
 
-namespace gt::audio {
+namespace lw::audio {
 
 struct Command {
     u8 type = 0;   // 0 play, 1 duck, 2 settings
@@ -98,4 +98,4 @@ private:
     float musicEnv_[kChunk] = {};
 };
 
-}  // namespace gt::audio
+}  // namespace lw::audio

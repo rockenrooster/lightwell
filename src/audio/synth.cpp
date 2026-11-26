@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace gt::audio {
+namespace lw::audio {
 
 const int kLadderMidi[11] = {60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84};  // C major pentatonic, C4..C6
 
@@ -338,4 +338,4 @@ void buildPad(int rate, const MusicStyle& m, std::vector<float>& darkOut, std::v
     }
 }
 
-}  // namespace gt::audio
+}  // namespace lw::audio

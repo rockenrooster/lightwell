@@ -6,7 +6,7 @@
 #include "core/clock.h"
 #include "core/log.h"
 
-namespace gt::audio {
+namespace lw::audio {
 
 namespace {
 
@@ -79,12 +79,12 @@ void Mixer::setWorld(int world, bool boss) {
     // A page served over plain HTTP has no threads (no SharedArrayBuffer): the pad is built here, at a world's first level.
     const double t0 = nowSeconds();
     pending_.store(makePad(rate, world));
-    GT_LOG("audio: world %d's pad built in %.0f ms", world, (nowSeconds() - t0) * 1000.0);
+    LW_LOG("audio: world %d's pad built in %.0f ms", world, (nowSeconds() - t0) * 1000.0);
 #else
     worker_ = std::thread([this, rate, world] {
         const double t0 = nowSeconds();
         pending_.store(makePad(rate, world));
-        GT_LOG("audio: world %d's pad built in %.0f ms (a worker thread)", world, (nowSeconds() - t0) * 1000.0);
+        LW_LOG("audio: world %d's pad built in %.0f ms (a worker thread)", world, (nowSeconds() - t0) * 1000.0);
     });
 #endif
 }
@@ -326,4 +326,4 @@ void Mixer::mixChunk(float* out, int frames) {
     }
 }
 
-}  // namespace gt::audio
+}  // namespace lw::audio

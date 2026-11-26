@@ -4,7 +4,7 @@
 
 #include "gfx/shader.h"
 
-namespace gt {
+namespace lw {
 
 bool DebugDraw::init() {
     prog_ = buildProgram("debug.vert", "debug.frag");
@@ -53,4 +53,4 @@ void DebugDraw::draw() {
     glBindVertexArray(0);
 }
 
-}  // namespace gt
+}  // namespace lw

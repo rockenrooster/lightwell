@@ -1,4 +1,4 @@
-# GLOWTIDE
+# LIGHTWELL
 
 A one-thumb portrait game for Android: hold and drag to aim a lantern that pours a stream of light-wisps up a
 causeway. Multiply gates (×2 … ×5) turn a trickle into a flood, divide gates (÷2, ÷3) waste it, and the gloom's crowd
@@ -11,12 +11,12 @@ alike within forty of each other, twelve set pieces among them, then the game go
 worlds of ten levels, each with its own colours, sky, props, music and a kind of lane it leans to. Every sound, the
 music, the meshes and the font atlas are made in code.
 
-**Download:** [the latest build](https://github.com/rockenrooster/glowtide/releases/latest/download/glowtide.apk)
+**Download:** [the latest build](https://github.com/rockenrooster/lightwell/releases/latest/download/lightwell.apk)
 (Android 10 or later, 64-bit ARM, OpenGL ES 3.0). On the phone, open the downloaded file; Android asks once to allow
-installs from the browser. Every push to `main` builds a new release ([all builds](https://github.com/rockenrooster/glowtide/releases)),
+installs from the browser. Every push to `main` builds a new release ([all builds](https://github.com/rockenrooster/lightwell/releases)),
 and the game shows an UPDATE button on its home screen when a newer one is out.
 
-**In a browser (iPhone, iPad, a PC):** play it at https://glowtide.netlify.app: the same game built with Emscripten for
+**In a browser (iPhone, iPad, a PC):** play it at https://lightwell.netlify.app: the same game built with Emscripten for
 WebAssembly and WebGL 2. In Safari, Share, then Add to Home Screen, gives it the whole screen. Progress is kept in the
 browser. To serve it from a PC instead, `scripts\build-web.ps1` then `scripts\serve-web.ps1`; a phone on the same network
 opens the address it prints.
@@ -38,5 +38,5 @@ runner builds the releases (`.github/workflows/release.yml`).
 
 ## Licences
 
-GLOWTIDE's own code and assets carry no licence yet (all rights reserved). Third-party: SDL 3 (zlib), Roboto (Apache
+LIGHTWELL's own code and assets carry no licence yet (all rights reserved). Third-party: SDL 3 (zlib), Roboto (Apache
 2.0, only a baked atlas ships). See `docs/LICENSES.md`.

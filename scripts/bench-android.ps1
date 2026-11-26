@@ -1,7 +1,7 @@
 # Runs one benchmark on a device and grades it against the contract (PLAN 5, TECH_SPEC 8.3).
 #   scripts\bench-android.ps1 -Serial <name|serial> -Scenario bench_flood [-Seconds 60] [-Warmup 180] [-AppArgs '...']
 #                             [-Deploy] [-Config dev]
-# Takes the shared device lock, waits for the device to be free, launches, waits for the run to end, reads the GTBENCH
+# Takes the shared device lock, waits for the device to be free, launches, waits for the run to end, reads the LWBENCH
 # line from logcat (by pid), pulls the full JSON into captures\bench\, prints the grade. An invalid run (focus lost)
 # is repeated once.
 param(
@@ -15,43 +15,43 @@ param(
 )
 . "$PSScriptRoot\env.ps1"
 
-$Serial = Resolve-GtSerial $Serial
-Assert-GtDevice $Serial
-$id = Get-GtDeviceId $Serial
+$Serial = Resolve-LwSerial $Serial
+Assert-LwDevice $Serial
+$id = Get-LwDeviceId $Serial
 if ($Deploy) {
     & "$PSScriptRoot\build-android.ps1" -Config $Config -Offline
-    & $GT_ADB -s $Serial install -r -t (Join-Path $GT_ROOT "android\app\build\outputs\apk\$Config\app-$Config.apk") | Out-Null
+    & $LW_ADB -s $Serial install -r -t (Join-Path $LW_ROOT "android\app\build\outputs\apk\$Config\app-$Config.apk") | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "install failed on $Serial" }
 }
-$outDir = Join-Path $GT_ROOT 'captures\bench'
+$outDir = Join-Path $LW_ROOT 'captures\bench'
 New-Item -ItemType Directory -Force $outDir | Out-Null
-$lock = Enter-GtDeviceLock $Serial "glowtide-bench"
+$lock = Enter-LwDeviceLock $Serial "lightwell-bench"
 try {
     for ($attempt = 1; $attempt -le 2; ++$attempt) {
-        if (-not (Wait-GtDeviceIdle $Serial -QuietSeconds 5 -TimeoutSeconds 600)) { throw "$Serial stayed busy" }
+        if (-not (Wait-LwDeviceIdle $Serial -QuietSeconds 5 -TimeoutSeconds 600)) { throw "$Serial stayed busy" }
         $args2 = "--scenario $Scenario --seconds $Seconds --warmup $Warmup $AppArgs".Trim()
         Write-Host "[bench] $id attempt ${attempt}: $args2"
-        $appPid = Start-GtApp $Serial $args2
-        if (-not $appPid) { throw "GLOWTIDE did not start on $Serial" }
+        $appPid = Start-LwApp $Serial $args2
+        if (-not $appPid) { throw "LIGHTWELL did not start on $Serial" }
         $deadline = (Get-Date).AddSeconds($Seconds + $Warmup + 90)
         $foreign = $false
-        $homePkg = Get-GtHomePackage $Serial
+        $homePkg = Get-LwHomePackage $Serial
         while ((Get-Date) -lt $deadline) {
             Start-Sleep -Seconds 3
-            if (-not (Get-GtPid $Serial)) { break }
-            $fg = Get-GtForegroundPackage $Serial
-            if ($fg -and $fg -ne $GT_APP_ID -and $fg -ne $homePkg) { $foreign = $true; Write-Host "[bench] $fg came to the front" }
+            if (-not (Get-LwPid $Serial)) { break }
+            $fg = Get-LwForegroundPackage $Serial
+            if ($fg -and $fg -ne $LW_APP_ID -and $fg -ne $homePkg) { $foreign = $true; Write-Host "[bench] $fg came to the front" }
         }
-        if (Get-GtPid $Serial) { Stop-GtApp $Serial; throw "the benchmark did not end in time" }
-        $log = & $GT_ADB -s $Serial logcat -d --pid=$appPid -s GTBENCH:I GLOWTIDE:I GTLIFE:I
-        $line = $log | Select-String 'GTBENCH' | Select-Object -Last 1
+        if (Get-LwPid $Serial) { Stop-LwApp $Serial; throw "the benchmark did not end in time" }
+        $log = & $LW_ADB -s $Serial logcat -d --pid=$appPid -s LWBENCH:I LIGHTWELL:I LWLIFE:I
+        $line = $log | Select-String 'LWBENCH' | Select-Object -Last 1
         # The sound bank's and the world pads' build times (VARIETY_PLAN V5's exit checks).
-        $log | Select-String 'sound bank built|pad built' | ForEach-Object { Write-Host "[bench] $($_.Line -replace '^.*?GLOWTIDE\s*:\s*', '')" }
-        if (-not $line) { $log | Select-Object -Last 30 | ForEach-Object { Write-Host $_ }; throw "no GTBENCH line" }
+        $log | Select-String 'sound bank built|pad built' | ForEach-Object { Write-Host "[bench] $($_.Line -replace '^.*?LIGHTWELL\s*:\s*', '')" }
+        if (-not $line) { $log | Select-Object -Last 30 | ForEach-Object { Write-Host $_ }; throw "no LWBENCH line" }
         $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
         $dst = Join-Path $outDir "${id}_${Scenario}_$stamp.json"
-        & $GT_ADB -s $Serial pull "/sdcard/Android/data/$GT_APP_ID/files/bench_$Scenario.json" $dst | Out-Null
-        if (-not (Test-Path $dst)) { ($line.Line -replace '^.*?GTBENCH\s*:\s*', '') | Set-Content $dst }
+        & $LW_ADB -s $Serial pull "/sdcard/Android/data/$LW_APP_ID/files/bench_$Scenario.json" $dst | Out-Null
+        if (-not (Test-Path $dst)) { ($line.Line -replace '^.*?LWBENCH\s*:\s*', '') | Set-Content $dst }
         $r = Get-Content $dst -Raw | ConvertFrom-Json
         $valid = $r.valid -and -not $foreign
         Write-Host ("[bench] {0} {1}: refresh {2:N0} Hz, late {3:P2}, worst {4:N1} ms, display p95 {5:N2} ms, cpu p95 {6:N2} ms, tick p95 {7:N3} ms, allocs {8}, wisps {9}, glooms {10}, particles {11}, presents {12} -> {13}{14}" -f `
@@ -64,6 +64,6 @@ try {
         Start-Sleep -Seconds 30
     }
 } finally {
-    Stop-GtApp $Serial
-    Exit-GtDeviceLock $lock
+    Stop-LwApp $Serial
+    Exit-LwDeviceLock $lock
 }

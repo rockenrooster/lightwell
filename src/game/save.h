@@ -4,7 +4,7 @@
 
 #include "core/types.h"
 
-namespace gt {
+namespace lw {
 
 struct SaveData {
     int version = 1;
@@ -19,4 +19,4 @@ struct SaveData {
 bool loadSave(const char* path, SaveData& out);  // false (and defaults) if missing or damaged
 bool writeSave(const char* path, const SaveData& s);
 
-}  // namespace gt
+}  // namespace lw
