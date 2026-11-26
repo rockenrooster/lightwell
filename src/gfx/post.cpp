@@ -130,7 +130,7 @@ void Post::finish(GLuint out, int w, int h, const CompositeParams& p, int frameI
     glUniform4f(cVig_, p.vignette, design::kVignetteInner, design::kVignetteOuter, p.aberrationPx);
     glUniform4f(cGrade_, design::kGradeSaturation, design::kGradeVibrance, design::kGradeContrast, 1.0f);
     glUniform4f(cFloor_, p.floorLineV, p.floorLevel, p.rippleTime, maxv(0.01f, p.floorFade));
-    glUniform4f(cFrame_, 1.0f / float(w), 1.0f / float(h), float(frameIndex), 0.0f);
+    glUniform4f(cFrame_, 1.0f / float(w), 1.0f / float(h), float(frameIndex), p.rippleAmp);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     if (fxaa) {
         glBindFramebuffer(GL_FRAMEBUFFER, out);

@@ -86,8 +86,8 @@ bool Game::setupPicture(const char* name) {
         world_.hasKeep = true;
         world_.keepShape = sim::Beam;
         world_.score = 128450;
-        world_.rows = 24;
-        world_.level = 3;
+        world_.rows = world_.startRows + 24;
+        world_.level = 1 + world_.rows / rules_.rowsPerLevel;
         world_.gain = 11;
         world_.section = sim::Build;
         if (!std::strncmp(name, "screen_", 7)) {

@@ -9,7 +9,7 @@ uniform vec4 uTone2;    // 1 / (bleed end - bleed start), bloom strength, grain 
 uniform vec4 uVig;      // amount, inner, outer, aberration (px)
 uniform vec4 uGrade;    // saturation, vibrance, contrast, on
 uniform highp vec4 uFloor;  // the floor line's uv y (bottom-up), reflection level, ripple time, fade length (uv)
-uniform highp vec4 uFrame;  // 1/w, 1/h, frame index, unused
+uniform highp vec4 uFrame;  // 1/w, 1/h, frame index, the floor's swell
 layout(location = 0) out vec4 oColor;
 
 float encode1(float x) {
@@ -36,7 +36,7 @@ void main() {
     highp float d = uFloor.x - uv.y;
     if (d > 0.0 && uFloor.y > 0.0) {
         float f = clamp(float(d / uFloor.w), 0.0, 1.0);
-        highp vec2 m = vec2(uv.x + 0.0025 * sin(float(d) * 260.0 - uFloor.z * 1.7) * (0.3 + f), uFloor.x + d);
+        highp vec2 m = vec2(uv.x + 0.0025 * uFrame.w * sin(float(d) * 260.0 / uFrame.w - uFloor.z * 1.7) * (0.3 + f), uFloor.x + d);
         vec3 sharp = sceneAt(m);
         vec3 soft = texture(uBloom, m).rgb;
         vec3 refl = mix(sharp, soft * 1.4, smoothstep(0.0, 0.55, f)) + uTone2.y * soft;

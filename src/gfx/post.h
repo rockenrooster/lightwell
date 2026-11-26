@@ -16,6 +16,7 @@ struct CompositeParams {
     float floorLevel = 0.0f;       // reflection level
     float floorFade = 0.15f;       // uv distance over which the reflection fades out
     float rippleTime = 0.0f;
+    float rippleAmp = 1.0f;        // the floor's swell (UNDERTOW's water: more)
     int bloomLevels = 6;           // 4 Low, 5 Medium, 6 High (TECH_SPEC 5.9)
     bool fxaa = true;
 };

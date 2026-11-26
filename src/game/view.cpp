@@ -254,8 +254,9 @@ void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
         Spark s = spark_[i];
         s.age += dt;
         if (s.age >= s.life) continue;
-        s.v = s.v * (1.0f - minv(1.0f, 3.2f * dt));
-        s.v.y -= 9.0f * dt;
+        const bool ember = s.life > 2.4f;
+        s.v = s.v * (1.0f - minv(1.0f, (ember ? 0.2f : 3.2f) * dt));
+        s.v.y -= (ember ? -0.4f : 9.0f) * dt;
         s.p = s.p + s.v * dt;
         spark_[o++] = s;
     }
@@ -323,6 +324,11 @@ void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
         const float k = 1.0f - std::exp(-dt * 38.0f);
         drawX_ += (float(w.ax) - drawX_) * k;
         drawY_ += (float(w.ay) - drawY_) * k;
+    }
+    if (trackDef(track_).feature == 4 && rnd() < dt * 18.0f) {
+        const V3 p((rnd() - 0.5f) * 14.0f, kFloorY + 0.1f, -1.0f + rnd() * 2.2f);
+        addSpark(p, V3((rnd() - 0.5f) * 0.6f, 1.2f + rnd() * 1.8f, 0), V3(1.0f, 0.38f, 0.08f) * (1.5f + 2.0f * rnd()), 2.5f + rnd() * 2.0f,
+                 1.1f);
     }
     for (int i = 0; i < 160; ++i) {
         moteY_[i] += dt * (0.010f + 0.02f * moteS_[i]);
@@ -778,6 +784,7 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
     c.floorLevel = tune.floorReflect;
     c.floorFade = 0.16f;
     c.rippleTime = time;
+    c.rippleAmp = look.feature == 1 ? 3.0f : 1.0f;
     c.bloomLevels = tier_ == 0 ? 4 : tier_ == 1 ? 5 : 6;
     c.fxaa = tier_ >= 1;
 }
