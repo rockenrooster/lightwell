@@ -415,7 +415,7 @@ void View::burstRow(int row, int cells, const V3* colours, const int* xs, int st
     else pool_[int(rnd() * kMaxPools) % kMaxPools] = p;
     impulse(V3(0, float(row) + 0.5f, kWallZ), (drop ? 2.2f : 0.9f) + 0.25f * float(step), drop ? 12.0f : 7.0f);
     // The vault's light (the whole frame): capped below a Drop's, so a big burst's size is in its own light, not the frame's.
-    burstFlash = drop ? 1.0f : minv(0.7f, burstFlash + 0.35f);
+    burstFlash = drop ? 0.6f : minv(0.7f, burstFlash + 0.35f);
     flashRow_ = float(row) + 0.5f;
     flashCol_ = mean;
     shakePx = maxv(shakePx, (drop ? 5.0f : 1.5f + 0.8f * float(step)) * tune.shakeScale);
@@ -643,7 +643,7 @@ void View::onTick(const sim::World& w, const sim::Input& in) {
                 chargeRows_ = 0;
                 chargeP_ = 0;
                 if (drop) {
-                    dropFlood = 1.0f;
+                    dropFlood = 0.7f;  // (lower and longer: see update)
                     addEmbers(V3(0, 4.0f, 0.4f), V3(4.2f, 4.0f, 0.5f), lerp(accent_, V3(1, 1, 1), 0.3f), tier_ == 0 ? 50 : 110);
                     // Confetti of sparks from above over two bars.
                     for (int k = 0; k < (tier_ == 0 ? 120 : 260); ++k) {
@@ -846,7 +846,7 @@ void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
 
     shakePx = expDecay(shakePx, dt, 0.12f);
     burstFlash = expDecay(burstFlash, dt, 0.12f);
-    dropFlood = expDecay(dropFlood, dt, 0.9f);
+    dropFlood = expDecay(dropFlood, dt, 1.8f);  // (a long glow: the Drop's light falls away slowly, one flash and not a flicker)
     chainZoom = expDecay(chainZoom, dt, 1.2f);
     // The motion's springs (stepped at 240 Hz or finer: they are stiff).
     {
@@ -1757,7 +1757,7 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
     const float big = chargeRows_ > 1 ? float(minv(chargeRows_, 4) - 1) / 3.0f : 0.0f;
     if (!reduceFlashing) c.exposure *= 1.0f - 0.12f * big * smoothstep(0.65f, 1.0f, chargeP_);
     c.bloomStrength = design::kBloomStrength *
-                      (1.0f + (reduceFlashing ? 0.0f : 0.6f * dropFlood * dropFlood + 0.5f * slamPulse_ + 0.3f * boom_));
+                      (1.0f + (reduceFlashing ? 0.0f : 0.4f * dropFlood + 0.5f * slamPulse_ + 0.3f * boom_));  // (the Drop: a lower peak, a longer glow)
     c.vignette = design::kVignette + (design::kVignetteBuild - design::kVignette) * buildAmount + 0.12f * big * chargeP_;
     c.aberrationPx = tier_ >= 1 && !reduceFlashing ? (4.0f * burstFlash + 6.0f * slamPulse_ + 8.0f * boom_) * refPx() : 0.0f;
     c.grain = tier_ >= 1 ? tune.grain : 0.0f;

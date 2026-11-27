@@ -259,16 +259,17 @@ public class LightwellActivity extends SDLActivity {
         return display != null ? display.getRefreshRate() : 0.0f;
     }
 
-    // Haptics (GAME_DESIGN 13): 0 light tick, 1 medium, 2 strong, 3 win, 4 lose, 5 double tick. Effects are built once
+    // Haptics (GAME_DESIGN 13): 0 light tick, 1 medium, 2 strong, 3 win, 4 lose, 5 double tick,
+    // 6 the Drop (a long full blow, a beat of nothing, its aftershock). Effects are built once
     // and posted to the UI thread, so the game thread never makes the cross-process vibrate call itself.
-    private static final long[][] TIMINGS = {{8}, {30}, {45}, {30, 60, 30, 60, 90}, {250}, {8, 50, 8}};
-    private static final int[][] AMPLITUDES = {{70}, {150}, {255}, {170, 0, 170, 0, 255}, {80}, {90, 0, 90}};
-    private static final Runnable[] sHaptics = new Runnable[6];
+    private static final long[][] TIMINGS = {{8}, {30}, {45}, {30, 60, 30, 60, 90}, {250}, {8, 50, 8}, {90, 40, 60}};
+    private static final int[][] AMPLITUDES = {{70}, {150}, {255}, {170, 0, 170, 0, 255}, {80}, {90, 0, 90}, {255, 0, 160}};
+    private static final Runnable[] sHaptics = new Runnable[7];
     private static VibrationEffect[] sEffects;
     private static Vibrator sVibrator;
     private static AudioAttributes sAttributes;
     static {
-        for (int i = 0; i < 6; ++i) {
+        for (int i = 0; i < 7; ++i) {
             final int kind = i;
             sHaptics[i] = new Runnable() {
                 @Override
@@ -285,14 +286,14 @@ public class LightwellActivity extends SDLActivity {
             if (activity == null) {
                 return;
             }
-            sEffects = new VibrationEffect[6];
+            sEffects = new VibrationEffect[7];
             Vibrator vibrator = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
             if (vibrator == null || !vibrator.hasVibrator()) {
                 Log.i(TAG, "haptics: no vibrator");
                 return;
             }
             boolean amplitude = vibrator.hasAmplitudeControl();
-            for (int i = 0; i < 6; ++i) {
+            for (int i = 0; i < 7; ++i) {
                 long[] t = TIMINGS[i];
                 if (t.length == 1) {
                     sEffects[i] = VibrationEffect.createOneShot(t[0], amplitude ? AMPLITUDES[i][0] : VibrationEffect.DEFAULT_AMPLITUDE);

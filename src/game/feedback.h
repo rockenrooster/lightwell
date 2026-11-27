@@ -7,7 +7,7 @@
 
 namespace lw {
 
-enum HapticKind { kHapticLight = 0, kHapticMedium = 1, kHapticStrong = 2, kHapticWin = 3, kHapticLose = 4, kHapticDouble = 5 };
+enum HapticKind { kHapticLight = 0, kHapticMedium = 1, kHapticStrong = 2, kHapticWin = 3, kHapticLose = 4, kHapticDouble = 5, kHapticDrop = 6 };
 
 class Feedback {
 public:

@@ -145,7 +145,7 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
                 mixer_->section(sim::DropTime, at);
                 break;
             }
-            case sim::EvDropFired: haptic(kHapticStrong); break;
+            case sim::EvDropFired: haptic(kHapticDrop); break;  // (its own: the top of the ladder is not a three-row burst's buzz)
             case sim::EvSection:
                 if (ev.a != sim::DropTime) mixer_->section(ev.a, -1);
                 break;

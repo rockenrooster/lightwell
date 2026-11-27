@@ -109,8 +109,9 @@ void Game::drawHud() {
             hud_.line({r.x + r.w, r.y + rr}, {r.x + r.w, r.y + r.h - rr}, 1.0f * u, c, c);
         };
         frame(keep, fc);
-        TextStyle lab = tiny;
-        lab.top = lab.bottom = pal.accent * 0.7f * hudFade;
+        TextStyle lab = tiny;  // (KEEP and NEXT: at the size of the level's line, they were the smallest text in the game)
+        lab.cap = 16.0f * u;
+        lab.top = lab.bottom = pal.accent * 0.8f * hudFade;
         font.draw(hud_, keep.x + 4.0f * u, keep.y - 8.0f * u, lab, "KEEP", TextAlign::Left);
         if (world_.hasKeep && view_.miniCount < 4) {
             View::Mini& m = view_.minis[view_.miniCount++];
