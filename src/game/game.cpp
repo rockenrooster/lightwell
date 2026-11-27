@@ -153,7 +153,7 @@ bool Game::init(const Args& args, const GameEnv& env) {
 }
 
 void Game::applySettings() {
-    mixer_.setEnabled(save_.sound, save_.music);
+    mixer_.setEnabled(save_.sound, float(save_.musicPct) / 100.0f);
     feedback_.setEnabled(save_.sound, save_.haptics);
     view_.reduceFlashing = save_.reduceFlashing;
     tune.dragCell = 0.9f * 100.0f / float(clampv(save_.dragPct, 50, 200));
@@ -293,7 +293,7 @@ void Game::pointer(const PointerEvent& e) {
             }
         return false;
     };
-    const double t = nowSeconds();
+    const double t = e.t > 0 ? e.t : nowSeconds();  // (a gesture's samples all come from one clock: the events')
     if (e.type == PtrType::Down) {
         // UI first: a touch that begins on a control belongs to the UI until it ends.
         if (ui_.pointerDown(e.id, e.x, e.y)) {
@@ -595,7 +595,7 @@ void Game::update(float dt, float alpha) {
         }
     }
     if (mode_ == Mode::Bench && !std::strcmp(args_.scenario, "bench_burst")) tickPicture();
-    gesture_.configure(view_.cam.pixelsPerUnit(length(view_.cam.eye - view_.cam.target)), float(layout_.w));
+    gesture_.configure(view_.cam.pixelsPerUnit(length(view_.cam.eye - view_.cam.target)), float(layout_.w), layout_.dp);
     view_.update(dt, world_, beatEnv());
     int kinds[16];
     const int n = feedback_.takeHaptics(kinds, 16);

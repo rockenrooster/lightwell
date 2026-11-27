@@ -457,6 +457,8 @@ void App::handleEvent(const SDL_Event& e) {
             p.y = e.tfinger.y * float(frameH_);
             p.dx = e.tfinger.dx * float(frameW_);
             p.dy = e.tfinger.dy * float(frameH_);
+            // The event's own time: a frame's events arrive together, and the flick's speed needs when the finger was there.
+            p.t = double(e.tfinger.timestamp) * 1e-9;
             game_.pointer(p);
             break;
         }
@@ -469,6 +471,7 @@ void App::handleEvent(const SDL_Event& e) {
                 p.x = e.button.x * sx;
                 p.y = e.button.y * sy;
                 p.dx = p.dy = 0;
+                p.t = double(e.button.timestamp) * 1e-9;
                 mouseDown_ = p.type == PtrType::Down;
                 lastMouseX_ = p.x;
                 lastMouseY_ = p.y;
@@ -484,6 +487,7 @@ void App::handleEvent(const SDL_Event& e) {
                 p.y = e.motion.y * sy;
                 p.dx = p.x - lastMouseX_;
                 p.dy = p.y - lastMouseY_;
+                p.t = double(e.motion.timestamp) * 1e-9;
                 lastMouseX_ = p.x;
                 lastMouseY_ = p.y;
                 game_.pointer(p);

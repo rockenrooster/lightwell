@@ -139,7 +139,8 @@ static void testGesture() {
     g.up(1, 500, 650, 3.1);
     LW_CHECK(g.take().presses == sim::kPressSlam);
     {
-        // How hard: this flick (44 cells a second at its end) is about the default; one three times as fast hits harder.
+        // How hard (dp a second; dp 1 here): this flick (4400 at its end) is about the standard (flickRef 4500), the default
+        // impact; one nearly three times as fast hits as hard as it gets; a flick just fast enough to SLAM hits softly.
         const float normal = g.takeSlamForce();
         LW_CHECK(normal > 0.85f && normal < 1.15f);
         LW_CHECK(g.takeSlamForce() == 0.0f);
@@ -149,6 +150,13 @@ static void testGesture() {
         g.up(1, 500, 720, 7.04);
         LW_CHECK(g.take().presses == sim::kPressSlam);
         LW_CHECK(g.takeSlamForce() > 1.8f);
+        g.down(1, 500, 300, 8.0);
+        g.move(1, 500, 400, 8.04);
+        g.move(1, 500, 500, 8.08);
+        g.move(1, 500, 610, 8.12);
+        g.up(1, 500, 615, 8.13);
+        LW_CHECK(g.take().presses == sim::kPressSlam);
+        LW_CHECK(g.takeSlamForce() < 0.8f);
     }
     g.down(1, 500, 700, 4.0);
     g.move(1, 500, 560, 4.04);
@@ -177,14 +185,24 @@ static void testSave(const char* dir) {
     s.tier = 1;
     s.buttons = true;
     s.hints = 5;
+    s.musicPct = 35;
     char path[512];
     std::snprintf(path, sizeof path, "%s/test_save.txt", dir);
     LW_CHECK(writeSave(path, s));
     SaveData r;
     LW_CHECK(loadSave(path, r));
     LW_CHECK(r.furthestTrack == 7 && r.startTrack == 3 && r.best[2] == 123456789012LL && r.syncMs == -40 && r.tier == 1 && r.buttons &&
-             r.hints == 5);
+             r.hints == 5 && r.musicPct == 35);
+    // An old save's MUSIC switch: off stays off, on takes the default volume.
     FILE* f = std::fopen(path, "wb");
+    std::fputs("music=0\n", f);
+    std::fclose(f);
+    LW_CHECK(loadSave(path, r) && r.musicPct == 0);
+    f = std::fopen(path, "wb");
+    std::fputs("music=1\n", f);
+    std::fclose(f);
+    LW_CHECK(loadSave(path, r) && r.musicPct == 50);
+    f = std::fopen(path, "wb");
     std::fputs("furthest=99\n", f);
     std::fclose(f);
     LW_CHECK(!loadSave(path, r) && r.furthestTrack == 1);

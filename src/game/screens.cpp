@@ -498,7 +498,37 @@ void Game::drawSettings(float dt) {
         y += L.px(rowH + gap);
     };
     heading("SOUND");
-    pair("MUSIC", save_.music, "EFFECTS", save_.sound);
+    {
+        // MUSIC: a slider for the music's volume (0 off), heard as it moves, saved when let go; EFFECTS: a switch. One under
+        // the other, or side by side when short.
+        char mt[24];
+        if (save_.musicPct > 0) std::snprintf(mt, sizeof mt, "MUSIC %d%%", save_.musicPct);
+        else std::snprintf(mt, sizeof mt, "MUSIC OFF");
+        Rect ms, es;
+        if (roomy) {
+            ms = centered(L, y, 330, rowH);
+            y += L.px(rowH + gap);
+            es = centered(L, y, 330, rowH);
+        } else {
+            const Rect r = centered(L, y, 386, rowH);
+            const float half = (r.w - L.px(gap)) * 0.5f;
+            ms = {r.x, r.y, half, r.h};
+            es = {r.x + r.w - half, r.y, half, r.h};
+        }
+        float v = float(save_.musicPct) / 100.0f;
+        if (ui_.slider("MUSIC", mt, ms, v)) {
+            save_.musicPct = int(std::lround(v * 100.0f));
+            applySettings();
+            feedback_.uiTap();
+            musicUnsaved_ = true;
+        }
+        if (musicUnsaved_ && !ui_.held("MUSIC")) {
+            musicUnsaved_ = false;
+            saveNow();
+        }
+        if (ui_.toggle("EFFECTS", es, save_.sound)) changed = true;
+        y += L.px(rowH + gap);
+    }
     {
         char b[32];
         std::snprintf(b, sizeof b, "SYNC %+d MS", save_.syncMs);
@@ -650,13 +680,30 @@ void Game::flowStep() {
                 next();
             }
             break;
-        case 9:
+        case 9: {
+            // The MUSIC slider: a tap near its right end turns the music up to 90%; a tap where it was puts it back.
+            static int before = 0;
+            const UiControl* c = ui_.find("MUSIC");
+            if (flowWait_ == 3) {
+                check(screen_ == Screen::Settings, "SETTINGS is open");
+                check(c != nullptr, "SETTINGS has the MUSIC slider");
+                before = save_.musicPct;
+                if (c) tap(Ui::sliderX(c->r, 0.9f, layout_), c->r.cy());
+            } else if (flowWait_ == 8) {
+                check(save_.musicPct == 90, "the MUSIC slider sets the music's volume");
+                if (c) tap(Ui::sliderX(c->r, float(before) / 100.0f, layout_), c->r.cy());
+            } else if (flowWait_ == 13) {
+                check(save_.musicPct == before, "and sets it back");
+                next();
+            }
+            break;
+        }
         case 10:
         case 11:
         case 12: {
-            static const char* names[4] = {"MUSIC", "EFFECTS", "HAPTICS", "REDUCE FLASHING"};
-            bool* vals[4] = {&save_.music, &save_.sound, &save_.haptics, &save_.reduceFlashing};
-            const int k = flowStep_ - 9;
+            static const char* names[3] = {"EFFECTS", "HAPTICS", "REDUCE FLASHING"};
+            bool* vals[3] = {&save_.sound, &save_.haptics, &save_.reduceFlashing};
+            const int k = flowStep_ - 10;
             static bool before = false;
             if (flowWait_ == 3) {
                 check(screen_ == Screen::Settings, "SETTINGS is open");

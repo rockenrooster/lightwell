@@ -11,10 +11,12 @@ namespace lw {
 
 class Gesture {
 public:
-    // `cellPx`: a cell of the well as drawn; `width`: the frame's width (its halves for the taps).
-    void configure(float cellPx, float width) {
+    // `cellPx`: a cell of the well as drawn; `width`: the frame's width (its halves for the taps); `dp`: pixels a dp (a flick's
+    // speed is measured in dp a second, the finger's own scale).
+    void configure(float cellPx, float width, float dp = 1.0f) {
         cell_ = cellPx > 1 ? cellPx : 1;
         width_ = width;
+        dp_ = dp > 0.1f ? dp : 1.0f;
     }
     void down(i64 id, float x, float y, double t);
     void move(i64 id, float x, float y, double t);
@@ -23,7 +25,7 @@ public:
     bool active() const { return active_; }
     // What the gestures asked for since the last call (presses and columns), and whether a soft drop is held.
     sim::Input take();
-    // How hard the last flick down was (0.6 .. 2.5, 1 at flickRef), 0 when none since the last call.
+    // How hard the last flick down was (0.6 .. 2.5, 1 at the player's standard flick), 0 when none since the last call.
     float takeSlamForce() {
         const float f = slamForce_;
         slamForce_ = 0;
@@ -38,6 +40,8 @@ private:
     void sample(float x, float y, double t);
     bool recent(double t, double ms, float& dx, float& dy, double* dt = nullptr) const;
     float slamForce_ = 0;
+    float dp_ = 1;
+    float typical_ = 0;  // the player's standard flick (dp a second), 0 until the first
     bool active_ = false;
     i64 id_ = 0;
     float cell_ = 96, width_ = 1080;

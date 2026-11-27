@@ -150,7 +150,8 @@ private:
     void addDebris(V3 p, V3 v, V3 col, float scale);
     void addPuff(V3 p, V3 v, V3 col, float r0, float r1, float life);
     void addRing(V3 c, V3 col, float r0, float r1, float life, float flat, float delay = 0.0f);
-    void addShock(V3 c, float r1, float amp, float life);
+    void addShock(V3 c, float r1, float amp, float life, float delay = 0.0f);
+    void cracks(V3 contact, V3 col, float top);
     void addEmbers(V3 c, V3 spread, V3 col, int n);
     void addFlare(V3 p, V3 col, float radius, float level, float life, float streak);
     void landed(const sim::World& w, const sim::Event& ev);
@@ -182,6 +183,17 @@ private:
     float glintAcc_ = 0, crackleAcc_ = 0, dripAcc_ = 0, flameAcc_ = 0, inhaleAcc_ = 0;
     Pending pend_[16];
     int pendN_ = 0;
+    // The hardest SLAMs: a freeze-frame (seconds left) and cracks of light running out from the contact through the stack.
+    float hitStop_ = 0;
+    struct CrackSeg {
+        V3 a, b;
+        float at;  // when it shows (seconds after the hit): the crack runs out
+    };
+    static constexpr int kMaxCracks = 160;
+    CrackSeg crack_[kMaxCracks];
+    int crackN_ = 0;
+    float crackT_ = -1, crackLife_ = 0.5f;
+    V3 crackCol_{1, 1, 1};
     static constexpr int kMaxShells = 24, kMaxFlares = 24;
     Shell shell_[kMaxShells];
     int shellN_ = 0;

@@ -73,7 +73,9 @@ void View::reset() {
     glintAcc_ = crackleAcc_ = dripAcc_ = flameAcc_ = inhaleAcc_ = 0;
     pendN_ = chargeRows_ = 0;
     chargeP_ = chargeT_ = boom_ = pillar_ = 0;
-    shellN_ = flareN_ = 0;
+    shellN_ = flareN_ = crackN_ = 0;
+    hitStop_ = 0;
+    crackT_ = -1;
     spin_ = spinV_ = lean_ = leanV_ = bumpX_ = bumpV_ = stretch_ = bumpWait_ = 0;
     spawnT_ = 1;
     camY_ = camVY_ = punch_ = slamPulse_ = floorShock_ = beam_ = impactLvl_ = 0;
@@ -107,9 +109,46 @@ void View::addRing(V3 c, V3 col, float r0, float r1, float life, float flat, flo
     *g = {c, col, r0, r1, life, -delay, flat};  // a negative age: it waits
 }
 
-void View::addShock(V3 c, float r1, float amp, float life) {
+void View::addShock(V3 c, float r1, float amp, float life, float delay) {
     Shock* s = shockN_ < kMaxShocks ? &shock_[shockN_++] : &shock_[0];
-    *s = {c, 0.0f, life, r1, amp * (reduceFlashing ? 0.5f : 1.0f)};
+    *s = {c, -delay, life, r1, amp * (reduceFlashing ? 0.5f : 1.0f)};  // a negative age: it waits
+}
+
+void View::cracks(V3 contact, V3 col, float top) {
+    // Fractures of light running out from the contact, down and sideways through the stack (not up), each a jagged line
+    // drawn out at 40 cells a second, some forking.
+    crackN_ = 0;
+    crackT_ = 0;
+    crackLife_ = 0.45f + 0.2f * top;
+    crackCol_ = lerp(col, V3(1, 1, 1), 0.6f);
+    auto run = [&](V3 p, float a, int segs, float at) {
+        for (int s = 0; s < segs && crackN_ < kMaxCracks; ++s) {
+            a += (rnd() - 0.5f) * 1.2f;
+            const float len = 0.3f + 0.4f * rnd();
+            const V3 q = p + V3(std::cos(a) * len, std::sin(a) * len, 0);
+            crack_[crackN_++] = {p, q, at};
+            at += len / 40.0f;
+            p = q;
+            if (s == 2 && rnd() < 0.6f) {
+                // A fork: a short branch off at an angle.
+                const float b = a + (rnd() < 0.5f ? -0.7f : 0.7f);
+                V3 r = p;
+                float bt = at;
+                for (int k = 0; k < 3 && crackN_ < kMaxCracks; ++k) {
+                    const float bl = 0.25f + 0.3f * rnd();
+                    const V3 r2 = r + V3(std::cos(b + (rnd() - 0.5f) * 0.9f) * bl, std::sin(b + (rnd() - 0.5f) * 0.9f) * bl, 0);
+                    crack_[crackN_++] = {r, r2, bt};
+                    bt += bl / 40.0f;
+                    r = r2;
+                }
+            }
+        }
+    };
+    const int mains = 5 + int(6.0f * top);
+    for (int m = 0; m < mains; ++m) {
+        const float a = -kPi * 0.5f + (rnd() - 0.5f) * kPi * 1.5f;  // anywhere but up
+        run(V3(contact.x + (rnd() - 0.5f) * 1.2f, contact.y, 0.56f), a, 6 + int(rnd() * 4.0f), 0.0f);
+    }
 }
 
 void View::addEmbers(V3 c, V3 spread, V3 col, int n) {
@@ -246,6 +285,19 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
             addSpark(contact + V3((rnd() - 0.5f) * 1.5f, 0.1f, 0), V3(std::cos(a) * sp, std::sin(a) * sp, 1.0f + 2.0f * rnd()),
                      lerp(col, white, 0.3f + 0.5f * rnd()) * (3.0f + 2.0f * rnd()), 0.35f + 0.35f * rnd(), 1.4f + 0.8f * rnd());
         }
+    }
+    // The hardest flicks (from 1.6 times the standard's force to 2.5): a freeze-frame with the shake running through it, cracks
+    // of light splitting out through the stack, a second shock wave, big glass shards and embers, the camera kicked harder.
+    if (const float top = clampv((force - 1.6f) / 0.9f, 0.0f, 1.0f); top > 0) {
+        hitStop_ = maxv(hitStop_, 0.035f + 0.035f * top);
+        cracks(contact, col, top);
+        addShock(contact, 8.0f + 6.0f * top, 0.015f + 0.02f * top, 0.5f, 0.07f);
+        for (int k = 0; k < int((4.0f + 8.0f * top) * q); ++k)
+            addDebris(contact + V3((rnd() - 0.5f) * 1.2f, 0.2f, 0), V3((rnd() - 0.5f) * 16.0f, 6.0f + 8.0f * rnd(), 2.0f + 4.0f * rnd()), col,
+                      0.12f + 0.1f * rnd());
+        addEmbers(contact, V3(2.0f, 0.4f, 0.4f), lerp(col, white, 0.3f), int(24.0f * top * q));
+        camVY_ += 1.2f * top * rf;
+        punch_ = minv(0.07f, punch_ + 0.015f * top * rf);
     }
     // The wall: dented hard, a pool of the piece's colour.
     impulse(V3(cx, float(row), kWallZ), 0.7f + 1.4f * power, 4.0f + 4.0f * power);
@@ -674,6 +726,17 @@ void View::updateLattice(float dt) {
 }
 
 void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
+    // A hard SLAM's freeze-frame: everything holds a few hundredths of a second (the shake goes on: it is drawn anew each
+    // frame) while its cracks run out on real time.
+    const float real = dt;
+    if (hitStop_ > 0) {
+        hitStop_ -= real;
+        dt = 0;
+    }
+    if (crackT_ >= 0 && (crackT_ += real) > crackLife_) {
+        crackT_ = -1;
+        crackN_ = 0;
+    }
     time += dt;
     // Sparks: drag and gravity. Debris: gravity, one bounce on the floor, spin.
     int o = 0;
@@ -1405,6 +1468,20 @@ void View::buildLines(const sim::World& w) {
             lines.line(a, b, 0.12f * ppu, V3(1, 1, 1) * (4.0f * f), V3(1, 1, 1) * (4.0f * f));
         }
     }
+    // A hard SLAM's cracks: each segment shows as the crack reaches it, white-hot when new, in a glow of the piece's colour.
+    if (crackT_ >= 0 && crackN_ > 0) {
+        const float u = crackT_ / crackLife_, f = (1.0f - u) * (1.0f - u) * (reduceFlashing ? 0.5f : 1.0f);
+        const float ppu = ppuAt(crack_[0].a);
+        for (int i = 0; i < crackN_; ++i) {
+            const CrackSeg& s = crack_[i];
+            if (crackT_ < s.at) continue;
+            V2 a, b;
+            if (!project(s.a, a) || !project(s.b, b)) continue;
+            const float fresh = std::exp(-(crackT_ - s.at) / 0.06f);
+            lines.line(a, b, 0.11f * ppu, crackCol_ * (0.7f * f), crackCol_ * (0.7f * f), 0, 4.0f);
+            lines.line(a, b, 0.03f * ppu, V3(1, 1, 1) * ((2.0f + 4.0f * fresh) * f), V3(1, 1, 1) * ((2.0f + 4.0f * fresh) * f));
+        }
+    }
     // Flash-bangs: a white-hot soft light, swelling a little as it dies, with a lens streak across it.
     for (int i = 0; i < flareN_; ++i) {
         const Flare& f = flare_[i];
@@ -1648,7 +1725,7 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
         float cur[kMaxShocks];
         for (int i = 0; i < shockN_; ++i) {
             const float u = shock_[i].t / shock_[i].life;
-            cur[i] = shock_[i].amp * (1.0f - u) * std::sqrt(1.0f - u);
+            cur[i] = shock_[i].t < 0 ? 0.0f : shock_[i].amp * (1.0f - u) * std::sqrt(1.0f - u);  // (a waiting one: none yet)
         }
         for (int slot = 0; slot < 4; ++slot) {
             int best = -1;

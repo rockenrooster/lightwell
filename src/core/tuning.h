@@ -29,7 +29,7 @@
     X(dragCell, 0.9f)           /* a column for this fraction of a cell's width */                                   \
     X(flickCells, 3.0f)                                                                                               \
     X(flickMs, 120.0f)                                                                                                \
-    X(flickRef, 45.0f)          /* cells a second: a flick down this fast is the default SLAM; faster hits harder */ \
+    X(flickRef, 4500.0f)        /* dp a second: a standard flick down (the default SLAM) until the player's own */   \
     X(tapMs, 200.0f)                                                                                                  \
     X(tapCells, 0.3f)                                                                                                 \
     X(softCells, 1.0f)          /* soft drop while the finger is this far below where it went down */                \
@@ -48,7 +48,6 @@
     X(latticeLevel, 1.0f)                                                                                             \
     /* ---- sound (GAME_DESIGN 11) ---- */                                                                           \
     X(audioLatencyMs, 0.0f)     /* SETTINGS, SOUND, SYNC adds to this */                                             \
-    X(musicLevel, 0.5f)         /* the music and its reverb (the owner, 2026-11-26: half volume) */                  \
     X(effectsLevel, 1.0f)                                                                                             \
     X(debugReadout, 0.0f)
 

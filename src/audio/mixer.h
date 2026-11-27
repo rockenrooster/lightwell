@@ -33,7 +33,7 @@ public:
     // Game thread.
     bool push(const Command& c);
     void play(int sound, float gain, float pan, float pitch = 1.0f, i64 atSample = -1);
-    void setEnabled(bool effects, bool music);
+    void setEnabled(bool effects, float musicVolume);  // the music's volume 0..1 (0 off)
     void setTone(bool on) { tone_.store(on); }
     // The song: tick 0 of a run is song sample `sample` (the band's beat phase is the rules' from there); the tempo (the
     // rules' beat increment a tick) from `atSample`; the song's section; the Track's song; danger; pause.
@@ -90,15 +90,16 @@ private:
     std::atomic<u32> head_{0}, tail_{0};
     std::atomic<int> dropped_{0}, voicesInUse_{0};
     std::atomic<bool> tone_{false};
-    bool effectsOn_ = true, musicOn_ = true, paused_ = false;
+    bool effectsOn_ = true, paused_ = false;
+    float musicVolume_ = 0.5f;  // SETTINGS, MUSIC (the save's default until its settings arrive)
     i64 song_ = 0;  // samples mixed while the song ran
     std::atomic<i64> songOut_{0};
     std::atomic<double> stampOut_{0.0};
     float limGain_ = 1;
     u32 voiceAge_ = 0;
     double tonePhase_ = 0;
-    float musicLevel_ = 1;
-    std::atomic<float> musicLevelOut_{1};
+    float musicLevel_ = 0.5f;
+    std::atomic<float> musicLevelOut_{0.5f};
     std::atomic<int> mixCalls_{0};
     static constexpr int kChunk = 512;
     float fx_[kChunk * 2], music_[kChunk * 2], send_[kChunk * 2], wet_[kChunk * 2];

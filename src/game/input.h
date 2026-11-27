@@ -12,6 +12,7 @@ struct PointerEvent {
     i64 id;          // finger id; -1 for the desktop mouse
     float x, y;      // frame pixels
     float dx, dy;    // frame pixels since the previous event of this pointer
+    double t = -1;   // when it happened (seconds, the event's own timestamp); -1: when it is handled
 };
 
 // Left/Right move, Down soft drop, Up or X turn clockwise, Z counter-clockwise, Space SLAM, C or Shift KEEP, Enter or D the

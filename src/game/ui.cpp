@@ -157,6 +157,42 @@ bool Ui::toggle(const char* label, const Rect& r, bool& value) {
     return fired;
 }
 
+float Ui::sliderX(const Rect& r, float value, const Layout& L) {
+    const float pad = L.px(18);
+    return r.x + pad + clampv(value, 0.0f, 1.0f) * (r.w - 2.0f * pad);
+}
+
+bool Ui::slider(const char* label, const char* text, const Rect& r, float& value, float step) {
+    // While held (from where the touch began, wherever the finger goes) the value follows the finger along the track.
+    const bool held = activeDown_ && !std::strcmp(activeLabel_, label);
+    bool changed = false;
+    if (held) {
+        const float pad = L.px(18);
+        float v = clampv((px_ - r.x - pad) / maxv(1.0f, r.w - 2.0f * pad), 0.0f, 1.0f);
+        if (step > 0) v = std::round(v / step) * step;
+        if (std::fabs(v - value) > 1e-4f) {
+            value = v;
+            changed = true;
+        }
+    }
+    // A row like a switch's: its text in the upper half, a track along the lower half (accent up to the knob), so the knob
+    // never crosses the text at any width. Held: an accent outline, a bigger accent knob.
+    batch->rect(r.cx(), r.cy(), r.w, r.h, L.px(16), rgba(kInk, u8(225 * opacity)), rgba(held ? kAccent : kWhite, u8((held ? 255 : 60) * opacity)),
+                L.px(held ? 2.0f : 1.0f));
+    const float size = L.px(15);
+    const float tw = batch->text(text, r.x + L.px(18), r.y + r.h * 0.33f, size, rgba(kWhite, u8(255 * opacity)), rgba(kInk, 0), 0,
+                                 Align::Left);
+    const float ty = r.y + r.h * 0.72f, th = L.px(6);
+    const float x0 = sliderX(r, 0.0f, L), x1 = sliderX(r, 1.0f, L), kx = sliderX(r, value, L);
+    batch->rect((x0 + x1) * 0.5f, ty, x1 - x0, th, th * 0.5f, rgba(0x2A2440, u8(255 * opacity)));
+    if (kx - x0 > th) batch->rect((x0 + kx) * 0.5f, ty, kx - x0, th, th * 0.5f, rgba(kAccent, u8(255 * opacity)));
+    const float kd = L.px(held ? 22.0f : 16.0f);
+    batch->rect(kx, ty, kd, kd, kd * 0.5f, rgba(held ? kAccent : kWhite, u8(255 * opacity)), rgba(kInk, u8(255 * opacity)), L.px(1.5f));
+    record(r, label, tw, kWhite, kInk, true);
+    if (released_ && !std::strcmp(releasedLabel_, label)) released_ = false;
+    return changed;
+}
+
 bool Ui::holdButton(const char* label, const Rect& r, float seconds, float dt, float& progress) {
     const bool pressed = hot(r, label);
     if (pressed) {

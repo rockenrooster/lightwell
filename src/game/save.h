@@ -12,7 +12,8 @@ struct SaveData {
     int startTrack = 1;         // the Track PLAY starts on
     i64 best[10] = {};          // best score by start Track
     int longestChain = 0, largestBurst = 0;
-    bool sound = true, music = true, haptics = true, reduceFlashing = false;
+    bool sound = true, haptics = true, reduceFlashing = false;
+    int musicPct = 50;          // SOUND, MUSIC: the music's volume, percent (0 off; the owner, 2026-11-26: half by default)
     bool buttons = false;       // CONTROLS: false gestures, true on-screen buttons
     int dragPct = 100;          // drag sensitivity, percent
     int syncMs = 0;             // SOUND, SYNC (-150..150)

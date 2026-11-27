@@ -49,7 +49,11 @@ bool loadSave(const char* path, SaveData& out) {
         } else if (!std::strcmp(k, "chain")) num(0, 255, s.longestChain);
         else if (!std::strcmp(k, "burst")) num(0, 22, s.largestBurst);
         else if (!std::strcmp(k, "sound")) flag(s.sound);
-        else if (!std::strcmp(k, "music")) flag(s.music);
+        else if (!std::strcmp(k, "music")) {  // the old switch: off stays off
+            bool on = true;
+            flag(on);
+            if (!on) s.musicPct = 0;
+        } else if (!std::strcmp(k, "music_volume")) num(0, 100, s.musicPct);
         else if (!std::strcmp(k, "haptics")) flag(s.haptics);
         else if (!std::strcmp(k, "reduce_flashing")) flag(s.reduceFlashing);
         else if (!std::strcmp(k, "buttons")) flag(s.buttons);
@@ -80,9 +84,9 @@ bool writeSave(const char* path, const SaveData& s) {
     std::fprintf(f, "version=%d\nfurthest=%d\nstart=%d\nbest=", s.version, s.furthestTrack, s.startTrack);
     for (int i = 0; i < 10; ++i) std::fprintf(f, "%s%lld", i ? "," : "", (long long)s.best[i]);
     std::fprintf(f,
-                 "\nchain=%d\nburst=%d\nsound=%d\nmusic=%d\nhaptics=%d\nreduce_flashing=%d\nbuttons=%d\ndrag=%d\nsync=%d\ntier=%d\n"
+                 "\nchain=%d\nburst=%d\nsound=%d\nmusic_volume=%d\nhaptics=%d\nreduce_flashing=%d\nbuttons=%d\ndrag=%d\nsync=%d\ntier=%d\n"
                  "probed=%d\nnotice=%d\nrefresh60=%d\nhints=%u\n",
-                 s.longestChain, s.largestBurst, s.sound, s.music, s.haptics, s.reduceFlashing, s.buttons, s.dragPct, s.syncMs, s.tier,
+                 s.longestChain, s.largestBurst, s.sound, s.musicPct, s.haptics, s.reduceFlashing, s.buttons, s.dragPct, s.syncMs, s.tier,
                  s.probedTier, s.noticeSeen, s.refresh60, s.hints);
     const bool ok = std::fflush(f) == 0;
     std::fclose(f);

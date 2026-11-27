@@ -5,8 +5,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "core/tuning.h"
-
 namespace lw::audio {
 
 namespace {
@@ -78,11 +76,11 @@ void Mixer::play(int sound, float gain, float pan, float pitch, i64 atSample) {
     push(c);
 }
 
-void Mixer::setEnabled(bool effects, bool music) {
+void Mixer::setEnabled(bool effects, float musicVolume) {
     Command c;
     c.type = kCmdSettings;
     c.a = effects ? 1.0f : 0.0f;
-    c.b = music ? 1.0f : 0.0f;
+    c.b = clampv(musicVolume, 0.0f, 1.0f);
     push(c);
 }
 
@@ -252,7 +250,7 @@ void Mixer::mixChunk(float* out, int frames) {
                 case kCmdPlay: start(c, 0); break;
                 case kCmdSettings:
                     effectsOn_ = c.a > 0.5f;
-                    musicOn_ = c.b > 0.5f;
+                    musicVolume_ = c.b;
                     break;
                 case kCmdAnchor: {
                     const u32 inc = u32(c.a) | (u32(c.b) << 16);
@@ -312,11 +310,11 @@ void Mixer::mixChunk(float* out, int frames) {
     std::memset(music_, 0, sizeof(float) * 2 * size_t(frames));
     std::memset(send_, 0, sizeof(float) * 2 * size_t(frames));
     // The band (its music and its reverb send).
-    const float target = musicOn_ ? 1.0f : 0.0f;
-    musicLevel_ += (target - musicLevel_) * minv(1.0f, float(frames) / (0.1f * float(rate_)));
+    // The music's volume (SETTINGS, MUSIC; 0 off), eased over a tenth of a second so a slider drag never clicks.
+    musicLevel_ += (musicVolume_ - musicLevel_) * minv(1.0f, float(frames) / (0.1f * float(rate_)));
     if (musicLevel_ > 1e-3f) {
         band_.render(music_, send_, frames, !paused_, bank_);
-        for (int i = 0; i < frames * 2; ++i) send_[i] *= tune.musicLevel;  // the music's reverb follows its volume
+        for (int i = 0; i < frames * 2; ++i) send_[i] *= musicLevel_;  // the music's reverb follows its volume
     } else if (!paused_) {
         band_.setEnabled(false);
         band_.render(music_, send_, frames, true, bank_);
@@ -353,7 +351,7 @@ void Mixer::mixChunk(float* out, int frames) {
     }
     voicesInUse_.store(inUse);
     reverb(send_, wet_, frames);
-    const float mg = kMusicGain * tune.musicLevel * musicLevel_;
+    const float mg = kMusicGain * musicLevel_;
     for (int i = 0; i < frames * 2; ++i) out[i] = music_[i] * mg + fx_[i] * kEffectsGain + wet_[i] * 0.35f;
     if (tone_.load()) {
         const double step = 440.0 * 6.283185307179586 / double(rate_);

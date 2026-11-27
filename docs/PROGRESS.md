@@ -29,19 +29,27 @@ working directly (no subagents).
   stack shuddering under it (a wave of light down to the floor, spray off the plinth), sparks, impact streaks, chips,
   embers, glass dust, the wall dented and lit, the camera jolted and punched in, a pulse of aberration and bloom, a
   refractive shock wave (the composite bends the image, its colours split at the front), the floor's mirror rippling.
-- A flick down's speed sets how hard its SLAM hits (the owner: "impact harder depending on how fast you swipe down"):
-  the finger's speed over the flick's last 50 ms, against `tune.flickRef` (45 cells a second = the default impact, the
-  one a key, the button and the bot give), to the power 0.75, 0.6 to 2.5. It scales the shock wave (wider, stronger,
-  longer), the stack's shudder, the camera, the sparks, impact streaks, chips, embers and dust; over the default the dust
-  rolls out along the stack and sparks splash up. The light grows only to 1.25 times the default (the flashing audit:
-  `slam_hard` passes both ways). `flickRef` wants checking on a phone: a normal flick there should read about 1.
+- A flick down's speed sets how hard its SLAM hits (the owner: "impact harder depending on how fast you swipe down"; then
+  "a standard swipe seems to do max", "a fast human swipe should be max"). The finger's speed over the flick's last 40 ms
+  in dp a second (a human measure: a dp is about 0.16 mm), from the touch events' own timestamps (a frame's events used to
+  share one time, which read as very fast), against the player's standard flick: force (speed / standard)^1.05, 0.6 to
+  2.5, so about 2.4 times the standard hits as hard as it gets. The standard starts at `tune.flickRef` (4500 dp/s, about
+  0.7 m/s) and drifts toward this player's own flicks, a tenth of the way a flick, within 0.7 to 1.6 times flickRef. A key,
+  the button and the bot hit at 1. The force scales the shock wave (wider, stronger, longer), the stack's shudder, the
+  camera, the sparks, impact streaks, chips, embers and dust; over the default the dust rolls out along the stack and sparks
+  splash up; from 1.6 to 2.5 (the owner: more at full speed) a freeze-frame of 35 to 70 ms with the shake running through
+  it, cracks of light splitting out through the stack, a second shock wave, big shards, embers, a harder camera kick. The
+  light grows only to 1.25 times the default (the flashing audit: `slam_hard` passes both ways). Not yet felt on a phone.
+- SETTINGS, SOUND, MUSIC is a volume slider (the owner): 0 to 100% in 5% steps, 0 off, 50% by default (the save's
+  `music_volume`; an old save's `music=0` stays off). Heard as it moves (the mixer eases the level over 0.1 s), saved when
+  let go. Side by side with EFFECTS in the short layout; the layout lint passes every screen on all twelve frames.
 - Bursts scale with the rows at once: one row 1, two 2, three 4, four 8 (sparks, embers; chunks by the square root, as
   they cover the frame). Before the burst the lit rows charge: light sucked in, lightning along them (two rows or more),
   heating white, trembling, the well rumbling and drawing in. Then the flash-bang (a white-hot pop with a lens streak), a
   shock wave, a blade of light along each row, from two rows sparks flung every way and firework shells (2, 5, 10); from
   three a pillar of light up the well and aftershocks along the rows. No rings on explosions (the owner).
 - Lit rows crackle; danger drips sparks off the top line; a level or Track change showers embers; GAIN sparks up its rail.
-- The music plays at half volume (`tune.musicLevel` 0.5, the music and its reverb; the owner).
+- The music plays at half volume by default (the MUSIC slider's 50%, the music and its reverb; the owner).
 - Checked: the flashing audit passes every effect picture both ways and the 4-row burst on all three tiers (at most 3
   swings a second); `bench_burst` 0 heap allocations a frame, 39 draw calls, at most 1128 sparks and 733 chunks; the
   browser 56 frames a second playing; tests, determinism, the flow test on the PC and in the browser. Pictures: `slam`,

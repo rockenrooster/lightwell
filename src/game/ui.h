@@ -27,6 +27,10 @@ public:
     enum Style { kPrimary, kSecondary, kRound };
     bool button(const char* label, const Rect& r, Style style = kSecondary, float textScale = 1.0f);
     bool toggle(const char* label, const Rect& r, bool& value);
+    // A slider: drag or tap along it to set `value` (0..1, in steps of `step`); `text` is drawn on it (its value). True on a
+    // frame it changes the value. `sliderX` is where a value sits (the flow test taps there).
+    bool slider(const char* label, const char* text, const Rect& r, float& value, float step = 0.05f);
+    static float sliderX(const Rect& r, float value, const Layout& L);
     // A touch area drawn by someone else (the HUD's light): recorded and pressed like a button, nothing drawn.
     bool area(const char* label, const Rect& r);
     // Fires once after being held for `seconds`; `progress` 0..1 while held.
