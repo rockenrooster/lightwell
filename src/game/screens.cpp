@@ -70,9 +70,11 @@ void Game::drawHud() {
     small.skirt = 3.0f * u;
     std::snprintf(buf, sizeof buf, "LEVEL %d   ROWS %d", world_.level, world_.rows - world_.startRows);
     font.draw(hud_, colL, scoreY + 36.0f * u, small, buf, TextAlign::Center);
+    // (The track's line: big enough to read on a phone, a thinner glow so the letters stay apart.)
     TextStyle tiny = small;
-    tiny.cap = 12.0f * u;
-    tiny.top = tiny.bottom = pal.accent * 0.75f * hudFade;
+    tiny.cap = 14.0f * u;
+    tiny.skirt = 2.0f * u;
+    tiny.top = tiny.bottom = pal.accent * 0.85f * hudFade;
     std::snprintf(buf, sizeof buf, "TRACK %d  %s  %d BPM", world_.track, trackDef(world_.track).name, sim::trackBpm(world_.track));
     font.draw(hud_, colL, scoreY + 64.0f * u, tiny, buf, TextAlign::Center);
     // The phrase bar: Groove, Build, Drop, Break, the current one lit, in Drop Time the bars left.

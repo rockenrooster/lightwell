@@ -557,7 +557,9 @@ void View::onTick(const sim::World& w, const sim::Input& in) {
                 // Its force: the rows (to 5), half a row more for each step of a chain. Everything that says "how hard" goes
                 // by it, each step up the ladder adding to the last: how far the glass and sparks are thrown (reach), how long
                 // the frame holds (none for one row), how hard the camera is kicked, how many blast rings run out.
-                const float F = drop ? 4.0f : minv(6.0f, float(minv(k, 5)) + 0.5f * float(maxv<int>(1, ev.b) - 1));
+                // The Drop is the top of the ladder: the longest hold, three rings, the hardest kick (its glass is thrown by
+                // burstRow's own Drop numbers).
+                const float F = drop ? 6.0f : minv(6.0f, float(minv(k, 5)) + 0.5f * float(maxv<int>(1, ev.b) - 1));
                 const float reach = drop ? 1.0f : 0.85f + 0.15f * F;
                 // By row: the colours and columns of its cells.
                 for (int row = 0; row < kRows; ++row) {
@@ -594,7 +596,7 @@ void View::onTick(const sim::World& w, const sim::Input& in) {
                     shakePx = maxv(shakePx, minv(14.0f, 2.0f * std::pow(m, 0.8f) + 1.5f * (F - K)) * tune.shakeScale);
                     camVY_ += 1.1f * (F - 1.0f) * rf;
                     punch_ = minv(0.06f, punch_ + 0.010f * (F - 1.0f) * rf);
-                    if (!drop) {
+                    {
                         // The hold: two rows a blink, four a full beat of the eye (0.075 s), five or a long chain 0.1 s.
                         // (The hold shows the flash's first instant for its whole length, so that instant is a little dimmer.)
                         const float hold = minv(0.1f, 0.025f * (F - 1.0f));
