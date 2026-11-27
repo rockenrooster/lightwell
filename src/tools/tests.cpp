@@ -100,6 +100,14 @@ static void testMixer() {
     for (int i = 0; i < 48000 && first < 0; ++i)
         if (std::fabs(buf[i * 2]) > 1e-4f) first = i;
     LW_CHECK(first >= at - 1 && first <= at + 2);
+    // The hardest SLAMs' glass cracks bake: 0.9 s each, at their level, and different.
+    for (int k = 0; k < 3; ++k) {
+        const audio::Sound& s = m.bank().get(audio::kSndCrack0 + k);
+        float peak = 0;
+        for (int i = 0; i < s.len; ++i) peak = maxv(peak, std::fabs(s.data[i]));
+        LW_CHECK(s.len == 48000 * 9 / 10 && peak > 0.75f && peak < 0.81f);
+    }
+    LW_CHECK(m.bank().get(audio::kSndCrack0).data[2000] != m.bank().get(audio::kSndCrack0 + 1).data[2000]);
     // Ten minutes of the band at Track 6's tempo against the rules' beat phase, tick by tick at the end.
     static audio::Mixer b;
     b.init(48000);

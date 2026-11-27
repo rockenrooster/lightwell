@@ -19,6 +19,7 @@ public:
     // After each tick of the rules. `anchor` is the song sample of tick 0 (the band's), so a scheduled event's sample is
     // anchor + atTick x 800 + atSub.
     void onTick(const sim::World& w, i64 anchor);
+    float slamForce = 1;  // how hard a SLAM this tick hits (the flick's speed: 0.6 .. 2.5; the view's)
     void uiTap();
     void uiBack();
     int takeHaptics(int* out, int max);

@@ -11,7 +11,8 @@ enum SoundId {
     kSndTick, kSndPluck, kSndKnock, kSndSlam, kSndHum, kSndClink, kSndGainClick, kSndArmed, kSndDropImpact, kSndCrash,
     kSndLevelUp, kSndNewBest, kSndEmpty, kSndUiPress, kSndUiBack, kSndClick, kSndClickBar, kSndHeart, kSndTapeStop,
     kSndShatter0,  // four sizes, three variants each: kSndShatter0 + size * 3 + variant
-    kSndCount = kSndShatter0 + 12
+    kSndCrack0 = kSndShatter0 + 12,  // glass cracking under the hardest SLAMs: three variants
+    kSndCount = kSndCrack0 + 3
 };
 const char* soundName(int id);
 

@@ -89,7 +89,87 @@ void normalize(float* x, int n, float peak) {
     for (int i = 0; i < f; ++i) x[n - 1 - i] *= float(i) / float(f);
 }
 
+// A crack (the hardest SLAMs, the owner's ask): glass giving way, not breaking. A sharp snap and two or three louder snaps
+// as the crack branches, each ringing a short low glass body and (the first) the pane; a run of micro-cracks thinning out
+// over about 0.4 s as the fracture runs, ringing a small bank of high glass modes; a few grains settling after. All two-pole
+// resonators (a multiply-add a sample each, no exp or sin per sample: cheap to bake at start-up).
+void renderCrack(float* x, int n, int rate, int v) {
+    const u32 seed = 5000 + u32(v) * 101;
+    Rng rng(seed);
+    float* e = static_cast<float*>(std::calloc(size_t(n) * 2, sizeof(float)));
+    if (!e) return;
+    float* imp = e + n;  // impulses that strike the tonal modes (scaled per mode below)
+    auto click = [&](float at, float decay, float gain) {
+        const int d0 = int(at * float(rate));
+        if (d0 >= n) return;
+        const int len = minv(n - d0, int(decay * 10.0f * float(rate)) + 1);
+        float hp = 0, prev = 0;
+        for (int i = 0; i < len; ++i) {
+            const float r = rng.f01() * 2.0f - 1.0f;
+            hp = 0.96f * (hp + r - prev);  // high-passed: a crisp tick, no thud
+            prev = r;
+            e[d0 + i] += gain * std::exp(-float(i) / (decay * float(rate))) * hp;
+        }
+    };
+    // A resonator over `src`: `norm` true scales it to unit gain at its frequency (for the click train); false makes a unit
+    // impulse ring at amplitude `gain` (for struck tones).
+    auto ring = [&](const float* src, float f, float dec, float gain, bool norm) {
+        if (f > float(rate) * 0.45f) return;
+        const float w = kTau * f / float(rate), r = std::exp(-1.0f / (dec * float(rate))), c = 2.0f * r * std::cos(w);
+        const float g = gain * (norm ? (1.0f - r) * 2.0f * std::sin(w) : std::sin(w));
+        float y1 = 0, y2 = 0;
+        for (int i = 0; i < n; ++i) {
+            const float y = c * y1 - r * r * y2 + src[i];
+            y2 = y1;
+            y1 = y;
+            x[i] += g * y;
+        }
+    };
+    auto strike = [&](float at, float amp) {
+        const int i = int(at * float(rate));
+        if (i < n) imp[i] += amp;
+    };
+    const int snaps = 3 + int(rng.f01() * 2.0f);
+    for (int s = 0; s < snaps; ++s) {
+        const float at = s == 0 ? 0.0f : 0.04f + 0.24f * rng.f01();
+        click(at, s == 0 ? 0.0025f : 0.0015f + 0.001f * rng.f01(), s == 0 ? 1.6f : 0.9f + 0.4f * rng.f01());
+        strike(at, s == 0 ? 1.0f : 0.58f);
+    }
+    float t = 0.003f;
+    for (int k = 0; k < 80 && t < 0.45f; ++k) {
+        const float u = t / 0.45f;
+        click(t, 0.0003f + 0.0009f * rng.f01(), (0.9f - 0.75f * u) * (0.4f + 0.6f * rng.f01()));
+        t += 0.0025f + (0.003f + 0.03f * u * u) * rng.f01();  // a few ms apart at first, the gaps growing as the crack slows
+    }
+    // The snaps' low glass body (two partials) and the pane's ring (four, glass's ratios), struck by the snaps.
+    const float body = 500.0f + 300.0f * rng.f01(), bodyDec = 0.06f + 0.04f * rng.f01();
+    ring(imp, body, 0.6f * bodyDec, 0.6f, false);
+    ring(imp, body * 2.76f, 0.3f * bodyDec, 0.33f, false);
+    const float pane = 1050.0f + 140.0f * float(v);
+    const float pr[4] = {1.0f, 2.76f, 5.40f, 8.93f}, pd[4] = {0.27f, 0.135f, 0.0675f, 0.036f}, pa[4] = {0.3f, 0.165f, 0.09f, 0.054f};
+    for (int k = 0; k < 4; ++k) ring(imp, pane * pr[k], pd[k], pa[k], false);
+    // The fracture's high modes, rung by the whole click train.
+    for (int m = 0; m < 7; ++m) {
+        const float f = 1500.0f * std::pow(1.32f, float(m)) * (0.9f + 0.2f * rng.f01()) * (1.0f + 0.06f * float(v));
+        ring(e, f, 0.02f + 0.09f * rng.f01(), 2.0f + 2.0f * rng.f01(), true);
+    }
+    for (int i = 0; i < n; ++i) x[i] += 0.5f * e[i];
+    // Grains settling: a tiny tick and a short high ring each.
+    std::memset(imp, 0, sizeof(float) * size_t(n));
+    for (int k = 0; k < 5; ++k) {
+        const float at = 0.35f + rng.f01() * 0.4f;
+        const int i = int(at * float(rate));
+        if (i < n) imp[i] = 1.0f;
+        for (int j = 0; j < 30 && i + j < n; ++j) x[i + j] += 0.06f * (rng.f01() * 2.0f - 1.0f) * std::exp(-float(j) / 6.0f);
+        ring(imp, 2500.0f + rng.f01() * 4000.0f, 0.024f + 0.03f * rng.f01(), 0.12f, false);
+        if (i < n) imp[i] = 0;
+    }
+    std::free(e);
+    normalize(x, n, 0.8f);
+}
+
 float seconds(int id) {
+    if (id >= kSndCrack0) return 0.9f;
     if (id >= kSndShatter0) return 0.7f + 0.35f * float((id - kSndShatter0) / 3);
     switch (id) {
         case kSndTick: return 0.08f;
@@ -117,6 +197,10 @@ float seconds(int id) {
 
 void render(int id, float* x, int n, int rate) {
     const float D4 = kRefHz;
+    if (id >= kSndCrack0) {
+        renderCrack(x, n, rate, id - kSndCrack0);
+        return;
+    }
     switch (id) {
         case kSndTick: {
             Glass g;
@@ -314,7 +398,8 @@ void render(int id, float* x, int n, int rate) {
 const char* soundName(int id) {
     static char buf[16];
     if (id < kSndShatter0) return kNames[id];
-    std::snprintf(buf, sizeof buf, "shatter%d%c", (id - kSndShatter0) / 3, 'a' + (id - kSndShatter0) % 3);
+    if (id >= kSndCrack0) std::snprintf(buf, sizeof buf, "crack%c", 'a' + (id - kSndCrack0));
+    else std::snprintf(buf, sizeof buf, "shatter%d%c", (id - kSndShatter0) / 3, 'a' + (id - kSndShatter0) % 3);
     return buf;
 }
 

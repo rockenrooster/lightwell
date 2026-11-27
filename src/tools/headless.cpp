@@ -25,7 +25,7 @@ struct Opt {
     const char* sim = nullptr;
     const char* render = nullptr;
     const char* out = nullptr;
-    const char* take = "warm";
+    const char* take = "club";
     float minutes = 10;
     int seeds = 20, track = 1, songTrack = 1;
     u64 seed = 1;

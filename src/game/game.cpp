@@ -414,6 +414,7 @@ void Game::tickRules() {
     world_.step(in);
     ++ticksRun_;
     view_.slamForce = useBot_ ? 1.0f : slamForce_;
+    feedback_.slamForce = view_.slamForce;
     view_.onTick(world_, in);
     if (in.presses & sim::kPressSlam) slamForce_ = 1;
     feedback_.onTick(world_, g_anchor);

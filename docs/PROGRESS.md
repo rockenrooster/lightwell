@@ -38,8 +38,13 @@ working directly (no subagents).
   the button and the bot hit at 1. The force scales the shock wave (wider, stronger, longer), the stack's shudder, the
   camera, the sparks, impact streaks, chips, embers and dust; over the default the dust rolls out along the stack and sparks
   splash up; from 1.6 to 2.5 (the owner: more at full speed) a freeze-frame of 35 to 70 ms with the shake running through
-  it, cracks of light splitting out through the stack, a second shock wave, big shards, embers, a harder camera kick. The
-  light grows only to 1.25 times the default (the flashing audit: `slam_hard` passes both ways). Not yet felt on a phone.
+  it, cracks of light splitting out through the stack, a second shock wave, big shards, embers, a harder camera kick, and
+  glass cracking (the owner): `crack` a, b, c in the bank (`synth.cpp` renderCrack), a sharp snap and two or three louder
+  branch snaps, each striking a low glass body and the pane's ring, a run of micro-cracks thinning out over 0.4 s through a
+  bank of high glass modes, grains settling; all two-pole resonators, so the bank still builds in about 0.53 s on this PC.
+  Played louder by how hard (0.55 to 1.0), the variants in turn, a strong buzz. The thud and knock grow with the flick too.
+  The light grows only to 1.25 times the default (the flashing audit: `slam_hard` passes both ways). Not yet felt or heard
+  on a phone; the cracks are judged by their spectrograms and envelopes (`captures/p4/sfx_all.wav` from 31.5 s).
 - SETTINGS, SOUND, MUSIC is a volume slider (the owner): 0 to 100% in 5% steps, 0 off, 50% by default (the save's
   `music_volume`; an old save's `music=0` stays off). Heard as it moves (the mixer eases the level over 0.1 s), saved when
   let go. Side by side with EFFECTS in the short layout; the layout lint passes every screen on all twelve frames.
