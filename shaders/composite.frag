@@ -10,7 +10,20 @@ uniform vec4 uVig;      // amount, inner, outer, aberration (px)
 uniform vec4 uGrade;    // saturation, vibrance, contrast, on
 uniform highp vec4 uFloor;  // the floor line's uv y (bottom-up), reflection level, ripple time, fade length (uv)
 uniform highp vec4 uFrame;  // 1/w, 1/h, frame index, the floor's swell
+// Shock waves (a SLAM, a burst, the Drop): rings that bend the image, centre (px, bottom-up), radius px, strength px.
+uniform highp vec4 uShock0;
+uniform highp vec4 uShock1;
+uniform highp vec4 uShock2;
+uniform highp vec4 uShock3;
 layout(location = 0) out vec4 oColor;
+
+highp vec2 shockAt(highp vec2 p, highp vec4 s) {
+    if (s.w == 0.0) return vec2(0.0);
+    highp vec2 d = p - s.xy;
+    highp float r = length(d);
+    highp float x = (r - s.z) / (12.0 + 0.22 * s.z);
+    return d / max(r, 1.0) * (s.w * x * exp(-x * x * 2.0));
+}
 
 float encode1(float x) {
     x = clamp(x, 0.0, 1.0);
@@ -21,14 +34,19 @@ vec3 sceneAt(highp vec2 uv) { return texture(uScene, uv).rgb * uTone2.w; }
 
 void main() {
     highp vec2 uv = vUV;
+    // The shock waves push the image out at their fronts, splitting its colours there.
+    highp vec2 px = uv / uFrame.xy;
+    highp vec2 sh = (shockAt(px, uShock0) + shockAt(px, uShock1) + shockAt(px, uShock2) + shockAt(px, uShock3)) * uFrame.xy;
+    uv -= sh;
     vec3 c;
-    if (uVig.w > 0.0) {
+    if (uVig.w > 0.0 || uShock0.w != 0.0) {
         highp vec2 fromC = uv - 0.5;
-        highp vec2 split = fromC * dot(fromC, fromC) * 4.0 * uVig.w * uFrame.xy;
+        highp vec2 split = fromC * dot(fromC, fromC) * 4.0 * uVig.w * uFrame.xy + sh * 0.35;
         c = vec3(sceneAt(uv + split).r, sceneAt(uv).g, sceneAt(uv - split).b);
     } else {
         c = sceneAt(uv);
     }
+    c *= 1.0 + min(float(length(sh / uFrame.xy)) * 0.004, 0.15);
     vec3 bloom = texture(uBloom, uv).rgb;
     c += uTone2.y * bloom;
 

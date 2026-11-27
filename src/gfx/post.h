@@ -19,6 +19,9 @@ struct CompositeParams {
     float rippleAmp = 1.0f;        // the floor's swell (UNDERTOW's water: more)
     int bloomLevels = 6;           // 4 Low, 5 Medium, 6 High (TECH_SPEC 5.9)
     bool fxaa = true;
+    // Shock waves: centre (uv, bottom-up), radius and strength (shares of the frame's height); strength 0 = none. The first
+    // is the strongest.
+    float shock[4][4] = {};
 };
 
 class Post {
@@ -42,7 +45,7 @@ private:
     Target down_[6], up_[5], ldr_;
     GLuint pDown_ = 0, pUp_ = 0, pComp_ = 0, pFxaa_ = 0, vaoEmpty_ = 0;
     GLint dTexel_ = -1, dScale_ = -1, uTexel_ = -1, uW_ = -1;
-    GLint cTone_ = -1, cTone2_ = -1, cVig_ = -1, cGrade_ = -1, cFloor_ = -1, cFrame_ = -1, fRcp_ = -1;
+    GLint cTone_ = -1, cTone2_ = -1, cVig_ = -1, cGrade_ = -1, cFloor_ = -1, cFrame_ = -1, fRcp_ = -1, cShock_[4] = {-1, -1, -1, -1};
     float weights_[6] = {};
 };
 

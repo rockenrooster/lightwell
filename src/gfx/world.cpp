@@ -156,7 +156,7 @@ bool WorldRenderer::init(int w, int h, const HdrFormat& fmt) {
     meshAttribs();
     iboCell_ = makeBuffer(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(sizeof(u16) * size_t(m.ni)), m.idx, GL_STATIC_DRAW);
     vboCellInst_ = makeBuffer(GL_ARRAY_BUFFER, sizeof(CellInst) * WorldDraw::kMaxCells, nullptr, GL_STREAM_DRAW);
-    instAttribs(2, 4, sizeof(CellInst));
+    instAttribs(2, 5, sizeof(CellInst));
 
     // Debris: eight chunk shapes, three instance vec4s.
     m.clear();

@@ -8,6 +8,7 @@ in vec3 vNrm;
 flat in vec4 vCol;
 flat in vec4 vGrad;
 flat in vec4 vMisc;
+flat in vec4 vXf;  // the turn's cos and sin, white heat
 in highp vec4 vShadow;
 uniform samplerCube uEnv;
 uniform sampler2D uRefr;
@@ -76,6 +77,7 @@ void main() {
     // core is one bar), its thickness the light; a halo by how near the ray passes.
     highp vec3 rd = refract(-V, N, 0.6667);
     if (dot(rd, rd) < 1e-4) rd = -V;
+    rd.xy = vec2(vXf.x * rd.x + vXf.y * rd.y, vXf.x * rd.y - vXf.y * rd.x);  // into the cell's own (turned) space
     highp vec3 ro = vLocal;
     float cs = uGlass2.z;
     highp vec3 cmin = vec3((fused & 2) != 0 ? -0.5 : -cs, (fused & 8) != 0 ? -0.5 : -cs, -cs);
@@ -93,8 +95,9 @@ void main() {
     float d = float(length(max(q, 0.0)));
     float halo = exp(-d * d * 90.0);
     float whiteCore = smoothstep(cs * 1.4, cs * 2.0, thick);
-    vec3 hot = mix(col, vec3(1.0), clamp(whiteCore * 0.4 + lit * 0.6, 0.0, 1.0));
-    vec3 emit = (hot * a + col * halo * 0.35) * core * uGlass2.y;
+    float heat = vXf.z;
+    vec3 hot = mix(col, vec3(1.0), clamp(whiteCore * 0.4 + lit * 0.6 + heat, 0.0, 1.0));
+    vec3 emit = (hot * a + col * halo * (0.35 + 0.8 * heat)) * core * uGlass2.y;
 
     // The lit row: white veins through the glass, rising to the burst.
     if (lit > 0.0) {

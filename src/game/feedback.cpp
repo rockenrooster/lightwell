@@ -65,8 +65,11 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
                 // A glass knock pitched to the chord's root, lower the lower it lands; a SLAM an octave down with a thud.
                 const int h = w.height();
                 if (ev.a) {
-                    play(kSndSlam, 0.9f, 0, ratio(0, 0), -1);
-                    haptic(kHapticMedium);
+                    // Heavier the farther it fell: the thud louder, the glass's knock under it, a strong buzz from 8 rows.
+                    const float power = clampv(0.4f + float(ev.b) / 12.0f, 0.4f, 1.0f);
+                    play(kSndSlam, 0.75f + 0.25f * power, 0, ratio(0, 0), -1);
+                    play(kSndKnock, 0.35f * power, 0, ratio(0, -1), -1);
+                    haptic(ev.b >= 8 ? kHapticStrong : kHapticMedium);
                 } else {
                     play(kSndKnock, 0.7f, 0, ratio(0, h > 9 ? 1 : 0), -1);
                     haptic(kHapticLight);

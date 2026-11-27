@@ -47,7 +47,7 @@
     X(latticeLevel, 1.0f)                                                                                             \
     /* ---- sound (GAME_DESIGN 11) ---- */                                                                           \
     X(audioLatencyMs, 0.0f)     /* SETTINGS, SOUND, SYNC adds to this */                                             \
-    X(musicLevel, 1.0f)                                                                                               \
+    X(musicLevel, 0.5f)         /* the music and its reverb (the owner, 2026-11-26: half volume) */                  \
     X(effectsLevel, 1.0f)                                                                                             \
     X(debugReadout, 0.0f)
 

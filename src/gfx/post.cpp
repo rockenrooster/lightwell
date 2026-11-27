@@ -28,7 +28,11 @@ bool Post::init(int w, int h, const HdrFormat& f) {
     cGrade_ = glGetUniformLocation(pComp_, "uGrade");
     cFloor_ = glGetUniformLocation(pComp_, "uFloor");
     cFrame_ = glGetUniformLocation(pComp_, "uFrame");
-    fRcp_ = glGetUniformLocation(pFxaa_, "uRcp");
+    for (int i = 0; i < 4; ++i) {
+        const char name[] = {'u', 'S', 'h', 'o', 'c', 'k', char('0' + i), 0};
+        cShock_[i] = glGetUniformLocation(pComp_, name);
+    }
+    fRcp_ =glGetUniformLocation(pFxaa_, "uRcp");
     glGenVertexArrays(1, &vaoEmpty_);
     return resize(w, h);
 }
@@ -131,6 +135,8 @@ void Post::finish(GLuint out, int w, int h, const CompositeParams& p, int frameI
     glUniform4f(cGrade_, design::kGradeSaturation, design::kGradeVibrance, design::kGradeContrast, 1.0f);
     glUniform4f(cFloor_, p.floorLineV, p.floorLevel, p.rippleTime, maxv(0.01f, p.floorFade));
     glUniform4f(cFrame_, 1.0f / float(w), 1.0f / float(h), float(frameIndex), p.rippleAmp);
+    for (int i = 0; i < 4; ++i)
+        glUniform4f(cShock_[i], p.shock[i][0] * float(w), p.shock[i][1] * float(h), p.shock[i][2] * float(h), p.shock[i][3] * float(h));
     glDrawArrays(GL_TRIANGLES, 0, 3);
     if (fxaa) {
         glBindFramebuffer(GL_FRAMEBUFFER, out);

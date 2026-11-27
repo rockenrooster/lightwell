@@ -67,8 +67,18 @@ void View::reset() {
     std::memset(latVel_, 0, sizeof latVel_);
     drawShard_ = -1;
     litMask_ = 0;
-    shakePx = burstFlash = dropFlood = chainZoom = slamStreak_ = 0;
+    shakePx = burstFlash = dropFlood = chainZoom = 0;
     outT_ = emptyT_ = -1;
+    thudN_ = ghostN_ = trailN_ = puffN_ = swirlN_ = shockN_ = laserN_ = 0;
+    glintAcc_ = crackleAcc_ = dripAcc_ = flameAcc_ = inhaleAcc_ = 0;
+    pendN_ = chargeRows_ = 0;
+    chargeP_ = chargeT_ = boom_ = pillar_ = 0;
+    shellN_ = flareN_ = 0;
+    spin_ = spinV_ = lean_ = leanV_ = bumpX_ = bumpV_ = stretch_ = bumpWait_ = 0;
+    spawnT_ = 1;
+    camY_ = camVY_ = punch_ = slamPulse_ = floorShock_ = beam_ = impactLvl_ = 0;
+    prevDir_ = 0;
+    soft_ = false;
 }
 
 V3 View::cellColour(const sim::Cell& c) const {
@@ -87,6 +97,181 @@ void View::addDebris(V3 p, V3 v, V3 col, float scale) {
     *d = {p, v, axis, col, rnd() * 6.28f, (rnd() - 0.5f) * 22.0f, 0.6f + 0.4f * rnd(), 0.0f, scale, u8(int(rnd() * 8.0f) & 7)};
 }
 
+void View::addPuff(V3 p, V3 v, V3 col, float r0, float r1, float life) {
+    Puff* q = puffN_ < kMaxPuffs ? &puff_[puffN_++] : &puff_[int(rnd() * float(kMaxPuffs)) % kMaxPuffs];
+    *q = {p, v, col, r0, r1, life, 0.0f};
+}
+
+void View::addRing(V3 c, V3 col, float r0, float r1, float life, float flat, float delay) {
+    Ring* g = ringN_ < kMaxRings ? &ring_[ringN_++] : &ring_[int(rnd() * float(kMaxRings)) % kMaxRings];
+    *g = {c, col, r0, r1, life, -delay, flat};  // a negative age: it waits
+}
+
+void View::addShock(V3 c, float r1, float amp, float life) {
+    Shock* s = shockN_ < kMaxShocks ? &shock_[shockN_++] : &shock_[0];
+    *s = {c, 0.0f, life, r1, amp * (reduceFlashing ? 0.5f : 1.0f)};
+}
+
+void View::addEmbers(V3 c, V3 spread, V3 col, int n) {
+    // Embers: long-lived sparks that float up through the well (update's ember branch: little drag, a lift).
+    for (int k = 0; k < n; ++k) {
+        const V3 p = c + V3((rnd() - 0.5f) * spread.x, (rnd() - 0.5f) * spread.y, (rnd() - 0.5f) * spread.z) * 2.0f;
+        addSpark(p, V3((rnd() - 0.5f) * 1.6f, 0.5f + 1.8f * rnd(), (rnd() - 0.5f) * 0.6f), col * (0.8f + 1.8f * rnd()), 2.5f + 1.8f * rnd(),
+                 1.2f + 0.9f * rnd());
+    }
+}
+
+void View::addFlare(V3 p, V3 col, float radius, float level, float life, float streak) {
+    Flare* f = flareN_ < kMaxFlares ? &flare_[flareN_++] : &flare_[0];
+    *f = {p, col, radius, level * (reduceFlashing ? 0.4f : 1.0f), life, streak, 0.0f};
+}
+
+void View::shardPivot(const sim::World& w, float& px, float& py) const {
+    // The middle of the box the shard turns in (GAME_DESIGN 3.2: turns are about it), where it is drawn.
+    const float half = float(sim::shapeDef(w.shape).box - 1) * 0.5f;
+    px = drawX_ + half - 4.0f + bumpX_;
+    py = drawY_ + half + 0.5f;
+}
+
+float View::ppuAt(V3 p) const {
+    float sx, sy, depth = 1;
+    cam.project(p, sx, sy, &depth);
+    return cam.pixelsPerUnit(depth);
+}
+
+void View::landed(const sim::World& w, const sim::Event& ev) {
+    // A landing (GAME_DESIGN 9): a lock is a knock; a SLAM is heavy, by how far it fell: the piece squashes white-hot on its
+    // foot, the stack shudders under it down to the floor, sparks and glass dust spray along the contact, impact lines, chips,
+    // a shock ring there and one on the floor, the wall dented and lit, the camera jolted down and punched in, its streaks.
+    const u16 id = u16(ev.v);
+    const bool slam = ev.a != 0;
+    const int fallen = ev.b;
+    const float q = tier_ == 0 ? 0.5f : 1.0f;
+    const float power = slam ? clampv(0.4f + float(fallen) / 12.0f, 0.4f, 1.0f) : 0.22f;
+    const V3 white(1, 1, 1);
+    float sx = 0, n = 0;
+    int row = 99;
+    V3 col(0, 0, 0);
+    Trail tr{};
+    for (int x = 0; x < kW; ++x)
+        for (int y = kRows - 1; y >= 0; --y)
+            if (w.grid[y][x].piece == id) {
+                if (tr.n == 0 || tr.x[tr.n - 1] != float(x) - 4.0f) {
+                    tr.x[tr.n] = float(x) - 4.0f;
+                    tr.top[tr.n] = float(y) + 1.0f;
+                    tr.col[tr.n++] = cellColour(w.grid[y][x]);
+                }
+                sx += float(x);
+                row = minv(row, y);
+                n += 1;
+                col = col + cellColour(w.grid[y][x]);
+            }
+    if (n == 0) return;
+    col = col * (1.0f / n);
+    const float cx = sx / n - 4.0f;
+    if (flashN_ < kMaxFlashes) flash_[flashN_++] = {id, 0.0f};
+    const Thud th{id, 0.0f, power, cx, float(row), row, false};
+    if (thudN_ < kMaxThuds) thud_[thudN_++] = th;
+    else thud_[0] = th;
+    // The feet: every cell with no glass of its own piece under it.
+    for (int y = 0; y < kRows; ++y)
+        for (int x = 0; x < kW; ++x) {
+            if (w.grid[y][x].piece != id || (y > 0 && w.grid[y - 1][x].piece == id)) continue;
+            const V3 foot = cellPos(float(x), float(y)) - V3(0, 0.5f, 0);
+            const V3 c = cellColour(w.grid[y][x]);
+            const int ns = int((slam ? 12.0f + 20.0f * power : 4.0f) * q + 0.5f);
+            for (int k = 0; k < ns; ++k) {
+                const float side = rnd() < 0.5f ? -1.0f : 1.0f;
+                const float sp = slam ? 5.0f + 16.0f * rnd() : 2.0f + 4.0f * rnd();
+                addSpark(foot + V3((rnd() - 0.5f) * 0.8f, 0.02f, (rnd() - 0.5f) * 0.6f),
+                         V3(side * sp, (0.5f + 4.0f * rnd()) * (slam ? 1.0f : 0.5f), 0.5f + 3.0f * rnd()),
+                         lerp(c, white, 0.2f + 0.6f * rnd()) * (slam ? 4.5f : 2.6f), 0.2f + 0.4f * rnd(), slam ? 1.6f + 1.0f * rnd() : 1.1f);
+            }
+            const int np = slam ? 3 : 1;
+            for (int k = 0; k < np; ++k) {
+                const float side = rnd() < 0.5f ? -1.0f : 1.0f;
+                addPuff(foot + V3(side * 0.3f, 0.1f, 0.3f), V3(side * (0.8f + 1.6f * rnd()) * (slam ? 1.8f : 0.6f), 0.3f + 0.7f * rnd(), 0.2f),
+                        lerp(c, white, 0.3f) * (slam ? 0.16f : 0.10f), 0.25f, slam ? 1.5f + 0.9f * power : 0.7f, 0.4f + 0.3f * rnd());
+            }
+        }
+    const float rf = reduceFlashing ? 0.5f : 1.0f;
+    if (!slam) {
+        impulse(V3(cx, float(row), kWallZ), 0.32f, 3.0f);
+        camVY_ += 0.4f * rf;
+        impactP_ = V3(cx, float(row), 0);
+        impactCol_ = col;
+        impactLvl_ = maxv(impactLvl_, 0.6f);
+        addShock(V3(cx, float(row), 0.5f), 2.2f, 0.006f, 0.25f);
+        addEmbers(V3(cx, float(row), 0.4f), V3(0.8f, 0.1f, 0.3f), col, int(3.0f * q));
+        return;
+    }
+    const V3 contact(cx, float(row), 0.5f);
+    // Impact lines: fast streaks out along the contact, a few thrown up.
+    for (int k = 0; k < int(28.0f * q); ++k) {
+        const float a = k % 5 == 4 ? kPi * 0.5f + (rnd() - 0.5f) * 1.2f : (rnd() < 0.5f ? 0.0f : kPi) + (rnd() - 0.5f) * 0.5f;
+        const float sp = 26.0f + 22.0f * rnd();
+        addSpark(contact + V3(0, 0.05f, 0), V3(std::cos(a) * sp, std::sin(a) * sp * 0.5f + 1.0f, 0), lerp(col, white, 0.7f) * 6.0f,
+                 0.09f + 0.07f * rnd(), 1.6f + 0.8f * rnd());
+    }
+    // Chips of glass, flung out and bouncing on the floor.
+    for (int k = 0; k < int((6.0f + 10.0f * power) * q); ++k)
+        addDebris(contact + V3((rnd() - 0.5f) * 1.5f, 0.1f, -0.2f), V3((rnd() - 0.5f) * 14.0f, 3.0f + 7.0f * rnd(), 1.0f + 4.0f * rnd()), col,
+                  0.07f + 0.09f * rnd());
+    // Embers drifting up out of the impact.
+    addEmbers(contact, V3(1.2f, 0.2f, 0.4f), lerp(col, white, 0.2f), int((10.0f + 18.0f * power) * q));
+    // Sparks shed along the path it fell.
+    for (int i = 0; i < tr.n && fallen > 0; ++i)
+        for (int k = 0; k < int(float(fallen) * 1.5f * q); ++k) {
+            const float side = rnd() < 0.5f ? -1.0f : 1.0f;
+            addSpark(V3(tr.x[i] + side * 0.45f, tr.top[i] + rnd() * float(fallen), 0.5f), V3(side * (2.0f + 4.0f * rnd()), -2.0f * rnd(), 0.5f),
+                     lerp(tr.col[i], white, 0.4f) * 3.0f, 0.2f + 0.25f * rnd(), 1.0f);
+        }
+    // A shock wave bends the whole frame.
+    addShock(contact, 5.0f + 5.0f * power, 0.012f + 0.02f * power, 0.45f);
+    // The wall: dented hard, a pool of the piece's colour.
+    impulse(V3(cx, float(row), kWallZ), 0.7f + 1.4f * power, 4.0f + 4.0f * power);
+    const Pool p{V3(cx, float(row) + 0.3f, kWallZ), col, 3.0f + 3.0f * power, 0.7f, 0.0f};
+    if (poolN_ < kMaxPools) pool_[poolN_++] = p;
+    else pool_[int(rnd() * kMaxPools) % kMaxPools] = p;
+    // The camera: jolted (the scene drops), punched in, shaken; a pulse of aberration and bloom; the floor's mirror ripples.
+    camVY_ += 3.4f * power * rf;
+    punch_ = minv(0.05f, punch_ + 0.028f * power * rf);
+    shakePx = maxv(shakePx, (3.0f + 6.0f * power) * tune.shakeScale);
+    slamPulse_ = maxv(slamPulse_, power);
+    floorShock_ = maxv(floorShock_, power);
+    impactP_ = V3(cx, float(row), 0);
+    impactCol_ = lerp(col, white, 0.35f);
+    impactLvl_ = 2.5f * power;
+    if (fallen > 0) {
+        tr.fallen = float(fallen);
+        tr.t = 0;
+        if (trailN_ < kMaxTrails) trail_[trailN_++] = tr;
+        else trail_[0] = tr;
+    }
+}
+
+void View::aftershock(const Pending& p) {
+    // A smaller blast after a big burst: sparks every way, glass chips, a ring, a shock wave, a knock on the wall and the light.
+    const float q = tier_ == 0 ? 0.5f : 1.0f;
+    for (int k = 0; k < int(30.0f * p.power * q); ++k) {
+        const float a = rnd() * 6.2832f, sp = 6.0f + 16.0f * rnd();
+        addSpark(p.p, V3(std::cos(a) * sp, std::sin(a) * sp, (rnd() - 0.3f) * 5.0f), lerp(p.col, V3(1, 1, 1), rnd() * 0.6f) * (3.0f + 3.0f * rnd()),
+                 0.2f + 0.25f * rnd(), 1.4f);
+    }
+    for (int k = 0; k < int(6.0f * p.power * q); ++k) {
+        const float a = rnd() * 6.2832f;
+        addDebris(p.p, V3(std::cos(a) * 6.0f, std::sin(a) * 6.0f + 3.0f, 1.0f + 3.0f * rnd()), p.col, 0.1f + 0.1f * rnd());
+    }
+    addShock(p.p, 3.0f, 0.008f * p.power, 0.3f);
+    addFlare(p.p + V3(0, 0, 0.2f), lerp(p.col, V3(1, 1, 1), 0.5f), 1.0f * p.power, 1.0f, 0.1f, 2.5f);
+    addPuff(p.p, V3(0, 0.5f, 0), p.col * 0.12f, 0.4f, 1.6f, 0.4f);
+    impulse(V3(p.p.x, p.p.y, kWallZ), 0.4f * p.power, 3.0f);
+    impactP_ = p.p;
+    impactCol_ = p.col;
+    impactLvl_ = maxv(impactLvl_, 1.5f * p.power);
+    shakePx = maxv(shakePx, 2.5f * p.power * tune.shakeScale);
+}
+
 void View::impulse(V3 at, float strength, float radius) {
     // Pushes the lattice's nodes away from `at` (RAVEFORM's lattice impulses), in its plane and into the wall.
     for (int j = 0; j < kLatH; ++j)
@@ -101,89 +286,183 @@ void View::impulse(V3 at, float strength, float radius) {
         }
 }
 
-void View::burstRow(int row, int cells, const V3* colours, const int* xs, int step, bool drop) {
+void View::burstRow(int row, int cells, const V3* colours, const int* xs, int step, bool drop, float scale) {
     const int perCell = tune.debrisPerCell > 0 ? int(tune.debrisPerCell) : (tier_ == 0 ? 4 : tier_ == 1 ? 7 : 10);
     const float sparkScale = tier_ == 0 ? 0.6f : 1.0f;
+    // A bigger burst throws more and faster (scale 1 one row; up to 2 a row for four rows, 8 times one row's in all).
+    const float speed = 1.0f + 0.25f * (scale - 1.0f);
     V3 mean(0, 0, 0);
     for (int i = 0; i < cells; ++i) {
         const V3 c = cellPos(float(xs[i]), float(row));
         const V3 col = colours[i];
         mean = mean + col;
-        for (int k = 0; k < perCell * (drop ? 2 : 1); ++k) {
+        for (int k = 0; k < int(float(perCell * (drop ? 2 : 1)) * std::sqrt(scale) + 0.5f); ++k) {  // (chunks cover the frame)
             const V3 off(rnd() - 0.5f, rnd() - 0.5f, (rnd() - 0.5f) * 0.6f);
-            const V3 v = V3((c.x * 0.15f + off.x) * 6.0f, 3.0f + rnd() * 6.0f, 2.0f + rnd() * 5.0f) * (drop ? 1.6f : 1.0f);
+            const V3 v = V3((c.x * 0.15f + off.x) * 6.0f, 3.0f + rnd() * 6.0f, 2.0f + rnd() * 5.0f) * ((drop ? 1.6f : 1.0f) * speed);
             addDebris(c + off * 0.7f, v, col, 0.18f + 0.16f * rnd());
         }
-        const int ns = int(tune.sparksPerCell * sparkScale * (drop ? 1.6f : 1.0f));
+        const int ns = int(tune.sparksPerCell * sparkScale * (drop ? 1.6f : 1.0f) * scale);
         for (int k = 0; k < ns; ++k) {
             const float a = rnd() * 6.283f;
-            const float sp = 4.0f + rnd() * 14.0f;
+            const float sp = (4.0f + rnd() * 14.0f) * speed;
             const V3 v(std::cos(a) * sp, std::sin(a) * sp * 0.8f + 2.0f, 2.0f + rnd() * 6.0f);
             const V3 col2 = lerp(col, V3(1, 1, 1), rnd() * 0.4f) * (2.4f + rnd() * 3.2f);
             addSpark(c, v, col2, 0.35f + rnd() * 0.5f, 1.2f + rnd() * 0.6f);
         }
     }
     if (cells > 0) mean = mean * (1.0f / float(cells));
-    // A shock ring along the row, a pool of its colour on the wall, the lattice dented, the camera shaken.
-    if (ringN_ < kMaxRings) ring_[ringN_++] = {cellPos(4, float(row)), mean, 0.5f, drop ? 9.0f : 6.0f, 0.25f, 0.0f, 0.10f};
-    else ring_[0] = {cellPos(4, float(row)), mean, 0.5f, 6.0f, 0.25f, 0.0f, 0.10f};
+    // A blade of light along the row opening out to the walls, embers rising off it, a shock wave bending the frame.
+    {
+        const Laser l{float(row) + 0.5f, lerp(mean, V3(1, 1, 1), 0.5f), 0.0f, (drop ? 0.45f : 0.3f) * (1.0f + 0.3f * (scale - 1.0f)), scale};
+        if (laserN_ < kMaxLasers) laser_[laserN_++] = l;
+        else laser_[0] = l;
+        addEmbers(V3(0, float(row) + 0.5f, 0.4f), V3(4.0f, 0.3f, 0.4f), mean, int(float(cells) * (drop ? 3.0f : 1.6f) * sparkScale * scale));
+    }
+    // A pool of its colour on the wall, the lattice dented, the camera shaken.
     Pool p{V3(0, float(row) + 0.5f, kWallZ), mean, drop ? 7.0f : 4.5f, 1.1f, 0.0f};
     if (poolN_ < kMaxPools) pool_[poolN_++] = p;
     else pool_[int(rnd() * kMaxPools) % kMaxPools] = p;
     impulse(V3(0, float(row) + 0.5f, kWallZ), (drop ? 2.2f : 0.9f) + 0.25f * float(step), drop ? 12.0f : 7.0f);
-    burstFlash = minv(1.0f, burstFlash + (drop ? 1.0f : 0.45f));
+    // The vault's light (the whole frame): capped below a Drop's, so a big burst's size is in its own light, not the frame's.
+    burstFlash = drop ? 1.0f : minv(0.7f, burstFlash + 0.35f);
     flashRow_ = float(row) + 0.5f;
     flashCol_ = mean;
     shakePx = maxv(shakePx, (drop ? 5.0f : 1.5f + 0.8f * float(step)) * tune.shakeScale);
 }
 
-void View::onTick(const sim::World& w) {
+void View::onTick(const sim::World& w, const sim::Input& in) {
+    const float q = tier_ == 0 ? 0.5f : 1.0f;
+    const V3 white(1, 1, 1);
+    const sim::ShapeDef& d = sim::shapeDef(w.shape);
+    const V3 shardCol = cellColour(sim::Cell{1, w.hue, 128});
+    bool moved = false;
     for (int e = 0; e < w.eventCount; ++e) {
         const sim::Event& ev = w.events[e];
         switch (ev.type) {
-            case sim::EvArrived:
+            case sim::EvArrived: {
+                // It grows in out of a beam from the oculus, a ring of light round it, sparks falling into it.
                 drawShard_ = w.shardsDealt * 16 + w.shape;
                 drawX_ = float(w.ax);
                 drawY_ = float(w.ay);
+                spin_ = spinV_ = lean_ = leanV_ = bumpX_ = bumpV_ = 0;
+                spawnT_ = 0;
+                float px, py;
+                shardPivot(w, px, py);
+                beamP_ = V3(px, py, 0.5f);
+                beamCol_ = lerp(shardCol, white, 0.5f);
+                beam_ = 1;
+                addRing(V3(px, py, 0), beamCol_, 0.3f, 1.7f, 0.2f, 1.0f);
+                for (int k = 0; k < int(8.0f * q); ++k)
+                    addSpark(V3(px + (rnd() - 0.5f) * 2.0f, py + 2.0f + 3.0f * rnd(), 0.4f), V3(0, -10.0f - 6.0f * rnd(), 0), beamCol_ * 2.5f,
+                             0.18f, 0.9f);
+                prevAy_ = w.ay;
                 break;
-            case sim::EvLocked: {
-                if (flashN_ < kMaxFlashes) flash_[flashN_++] = {u16(ev.v), 0.0f};
-                // Where it locked: the lattice dents under it, sparks at its feet, a slam's streak.
-                float sx = 0, sy = 99, n = 0;
-                for (int y = 0; y < kRows; ++y)
-                    for (int x = 0; x < kW; ++x)
-                        if (w.grid[y][x].piece == u16(ev.v)) {
-                            sx += float(x);
-                            sy = minv(sy, float(y));
-                            n += 1;
-                            if (y == 0 || w.grid[y - 1][x].piece == 0 || true) {
-                                const V3 foot = cellPos(float(x), float(y)) - V3(0, 0.5f, 0);
-                                const V3 col = cellColour(w.grid[y][x]);
-                                for (int k = 0; k < (ev.a ? 3 : 1); ++k)
-                                    addSpark(foot, V3((rnd() - 0.5f) * 5.0f, 1.0f + rnd() * 2.0f, 1.0f + rnd() * 2.0f), col * 3.0f,
-                                             0.25f + rnd() * 0.2f, 1.0f);
-                            }
-                        }
-                if (n > 0) {
-                    const V3 c(sx / n - 4.0f, sy, kWallZ);
-                    impulse(c, ev.a ? 0.55f : 0.28f, 3.0f);
-                    if (ev.a) {
-                        slamStreak_ = 1.0f;
-                        slamFrom_ = V3(sx / n - 4.0f, sy + float(ev.b) + 0.5f, 0.5f);
-                        slamTo_ = V3(sx / n - 4.0f, sy + 0.5f, 0.5f);
-                        shakePx = maxv(shakePx, 3.0f * tune.shakeScale);
+            }
+            case sim::EvMoved: {
+                // An afterimage smeared after it, a lean against the move, and sparks where it scrapes along the stack.
+                moved = true;
+                const float dir = ev.a ? 1.0f : -1.0f;
+                const Ghost g{w.shape, w.rot, w.hue, drawX_, drawY_, 0.0f};
+                if (ghostN_ < kMaxGhosts) ghost_[ghostN_++] = g;
+                else {
+                    for (int i = 1; i < kMaxGhosts; ++i) ghost_[i - 1] = ghost_[i];
+                    ghost_[kMaxGhosts - 1] = g;
+                }
+                leanV_ += dir * 3.0f;
+                // Sparks thrown off its trailing edge; the wall's lattice ripples behind it.
+                for (int k = 0; k < d.count; ++k) {
+                    const int cx = d.x[w.rot][k], cy = d.y[w.rot][k];
+                    bool trailing = true;
+                    for (int j = 0; j < d.count; ++j) trailing = trailing && !(d.x[w.rot][j] == cx - int(dir) && d.y[w.rot][j] == cy);
+                    if (!trailing) continue;
+                    const V3 e = cellPos(drawX_ + float(cx) - 0.5f * dir, drawY_ + float(cy));
+                    for (int j = 0; j < int(3.0f * q + 0.5f); ++j)
+                        addSpark(e + V3(0, (rnd() - 0.5f) * 0.8f, 0.4f), V3(-dir * (2.0f + 4.0f * rnd()), (rnd() - 0.5f) * 2.0f, 0.5f),
+                                 cellColour(sim::Cell{1, w.hue, d.grad[k]}) * 2.6f, 0.14f + 0.1f * rnd(), 0.9f);
+                }
+                impulse(V3(drawX_ - 3.0f, drawY_ + 1.0f, kWallZ), 0.12f, 2.0f);
+                if (!w.fits(w.shape, w.rot, w.ax, w.ay - 1)) {
+                    for (int k = 0; k < d.count; ++k) {
+                        const int cx = w.ax + d.x[w.rot][k], cy = w.ay + d.y[w.rot][k];
+                        if (!w.cellTaken(cx, cy - 1)) continue;
+                        const V3 foot = cellPos(float(cx), float(cy)) - V3(0, 0.5f, 0);
+                        for (int j = 0; j < int(3.0f * q + 0.5f); ++j)
+                            addSpark(foot + V3((rnd() - 0.5f) * 0.6f, 0.02f, 0.3f), V3(-dir * (3.0f + 5.0f * rnd()), 0.6f + 1.5f * rnd(), 0.5f + rnd()),
+                                     lerp(shardCol, white, 0.5f) * 2.6f, 0.15f + 0.15f * rnd(), 1.0f);
+                        addPuff(foot + V3(0, 0.1f, 0.3f), V3(-dir * 0.8f, 0.3f, 0.2f), shardCol * 0.10f, 0.2f, 0.6f, 0.35f);
                     }
                 }
                 break;
             }
-            case sim::EvLit:
+            case sim::EvTurned: {
+                // Drawn from the old turn, springing round to the new one; a swirl of light and sparks flung round it.
+                const float dir = ev.a ? 1.0f : -1.0f;  // 1 clockwise: the drawn angle runs down to 0 from a quarter turn up
+                spin_ = clampv(spin_ + dir * kPi * 0.5f, -kPi, kPi);
+                float px, py;
+                shardPivot(w, px, py);
+                const float r = float(d.box) * 0.5f + 0.35f;
+                const Swirl s{V3(px, py, 0.55f), lerp(shardCol, white, 0.4f), r, -dir, 0.0f};
+                if (swirlN_ < kMaxSwirls) swirl_[swirlN_++] = s;
+                else swirl_[0] = s;
+                for (int k = 0; k < int(22.0f * q); ++k) {
+                    const float a = rnd() * 6.2832f, rr = r * (0.8f + 0.4f * rnd());
+                    const V3 p(px + std::cos(a) * rr, py + std::sin(a) * rr, 0.5f);
+                    const float sp = 5.0f + 5.0f * rnd();
+                    addSpark(p, V3(-std::sin(a), std::cos(a), 0) * (-dir * sp) + V3(std::cos(a), std::sin(a), 0) * 1.5f,
+                             lerp(shardCol, white, 0.2f + 0.5f * rnd()) * 3.0f, 0.18f + 0.15f * rnd(), 1.0f);
+                }
+                impulse(V3(px, py, kWallZ), 0.25f, 3.0f);
+                addShock(V3(px, py, 0.5f), 2.4f, 0.004f, 0.2f);
+                break;
+            }
+            case sim::EvBlocked: {
+                // A turn with no room: it shudders in place.
+                spinV_ += (rnd() < 0.5f ? -1.0f : 1.0f) * 4.0f;
+                shakePx = maxv(shakePx, 0.8f * tune.shakeScale);
+                float px, py;
+                shardPivot(w, px, py);
+                for (int k = 0; k < int(5.0f * q + 0.5f); ++k)
+                    addSpark(V3(px, py, 0.5f), V3((rnd() - 0.5f) * 6.0f, (rnd() - 0.5f) * 6.0f, 1.0f), white * 2.0f, 0.12f, 0.8f);
+                break;
+            }
+            case sim::EvKeep: {
+                // Pulled into KEEP: light drawn in to where it was.
+                const V3 c(drawX_ - 3.0f, drawY_ + 1.5f, 0.5f);
+                for (int k = 0; k < int(14.0f * q); ++k) {
+                    const float a = rnd() * 6.2832f;
+                    const V3 off(std::cos(a) * 1.8f, std::sin(a) * 1.8f, 0);
+                    addSpark(c + off, off * -9.0f, lerp(shardCol, white, 0.5f) * 2.5f, 0.12f, 1.0f);
+                }
+                break;
+            }
+            case sim::EvLocked: landed(w, ev); break;
+            case sim::EvLit: {
                 litMask_ = ev.mask;
                 litFrom_ = w.tick;
                 litTo_ = maxv(w.tick + 1, ev.atTick);
+                // The charge: until the beat the rows gather light, the bigger the burst the harder.
+                chargeRows_ = 0;
+                V3 c(0, 0, 0);
+                int n = 0;
+                for (int y = 0; y < kRows; ++y) {
+                    if (!((ev.mask >> y) & 1u)) continue;
+                    ++chargeRows_;
+                    for (int x = 0; x < kW; ++x)
+                        if (w.grid[y][x].piece) c = c + cellColour(w.grid[y][x]), ++n;
+                }
+                chargeCol_ = n ? lerp(c * (1.0f / float(n)), white, 0.4f) : white;
+                chargeT_ = 0;
+                chargeP_ = 0;
+                chargeDur_ = float(litTo_ - litFrom_) / 60.0f;
                 break;
+            }
             case sim::EvBurst:
             case sim::EvDropFired: {
                 const bool drop = ev.type == sim::EvDropFired;
+                // Its size: one row 1, two 2, three 4, four 8 (the owner's ask, 2026-11-26), spread over its rows.
+                const int k = maxv<int>(1, ev.a);
+                const float m = drop ? 8.0f : float(1 << minv(k - 1, 4));
+                const float scale = drop ? 1.0f : m / float(k);
                 // By row: the colours and columns of its cells.
                 for (int row = 0; row < kRows; ++row) {
                     V3 cols[kW];
@@ -195,10 +474,69 @@ void View::onTick(const sim::World& w) {
                         cols[n] = cellColour(sim::Cell{b.piece, b.hue, b.grad});
                         xs[n++] = b.x;
                     }
-                    if (n) burstRow(row, n, cols, xs, ev.b, drop);
+                    if (n) burstRow(row, n, cols, xs, ev.b, drop, scale);
                 }
+                // The flash-bang and one shock wave from the middle of the rows that burst, bigger by its size; from two rows
+                // on sparks are flung every way and firework shells go up to burst in the well (2, 5, 10); from three a pillar
+                // of light up the well and aftershocks along the rows; four, embers everywhere.
+                if (ev.count > 0) {
+                    float ys = 0, ymin = 99, ymax = -1;
+                    V3 mean(0, 0, 0);
+                    for (int i = ev.first; i < ev.first + ev.count; ++i) {
+                        const sim::BurstCell& b = w.burstCells[i];
+                        ys += float(b.y);
+                        ymin = minv(ymin, float(b.y));
+                        ymax = maxv(ymax, float(b.y));
+                        mean = mean + cellColour(sim::Cell{b.piece, b.hue, b.grad});
+                    }
+                    const float yc = ys / float(ev.count) + 0.5f;
+                    mean = lerp(mean * (1.0f / float(ev.count)), white, 0.35f);
+                    const float K = drop ? 4.0f : float(minv(k, 5)), big = (K - 1.0f) / 3.0f;  // 0 one row .. 1 four
+                    const float rf = reduceFlashing ? 0.5f : 1.0f;
+                    addShock(V3(0, yc, 0.5f), drop ? 16.0f : 4.0f + 3.0f * K,
+                             drop ? 0.045f : 0.010f * std::pow(1.6f, K - 1.0f) + 0.004f * float(ev.b), drop ? 0.7f : 0.45f + 0.1f * K);
+                    shakePx = maxv(shakePx, 1.5f * std::pow(m, 0.75f) * tune.shakeScale);
+                    camVY_ += 0.7f * (K - 1.0f) * rf;
+                    punch_ = minv(0.06f, punch_ + 0.009f * (K - 1.0f) * rf);
+                    boom_ = maxv(boom_, drop ? 0.0f : big);  // (the Drop floods the shaft and blooms already)
+                    boomY_ = yc;
+                    boomCol_ = mean;
+                    if (!drop) addFlare(V3(0, yc, 0.7f), lerp(mean, white, 0.6f), 1.0f + 0.7f * K, 0.8f + 0.4f * K, 0.08f + 0.03f * K, 4.0f + 3.0f * K);
+                    if (K >= 2) {
+                        for (int s = 0; s < int(14.0f * m * q); ++s) {
+                            const float a = rnd() * 6.2832f, sp = 14.0f + 30.0f * rnd();
+                            addSpark(V3((rnd() - 0.5f) * 6.0f, yc + (rnd() - 0.5f) * (ymax - ymin + 1.0f), 0.6f),
+                                     V3(std::cos(a) * sp, std::sin(a) * sp, (rnd() - 0.3f) * 6.0f), lerp(mean, white, rnd()) * (3.0f + 3.0f * rnd()),
+                                     0.18f + 0.25f * rnd(), 1.4f + 1.2f * rnd());
+                        }
+                        const int shells = drop ? 12 : K >= 4 ? 10 : K >= 3 ? 5 : 2;
+                        for (int s = 0; s < shells; ++s) {
+                            const float a = kPi * 0.5f + (rnd() - 0.5f) * 2.2f, sp = 9.0f + 7.0f * rnd();
+                            const int h = int(rnd() * 3.0f) % 3;
+                            const Shell sh{V3((rnd() - 0.5f) * 7.0f, ymin + 0.5f + rnd() * (ymax - ymin + 1.0f), 0.5f),
+                                           V3(std::cos(a) * sp, std::sin(a) * sp, 0.6f), lerp(hue_[h], white, 0.25f), 0.25f + 0.3f * rnd()};
+                            if (shellN_ < kMaxShells) shell_[shellN_++] = sh;
+                        }
+                    }
+                    if (K >= 3) {
+                        if (!drop) pillar_ = 1.0f;
+                        const int after = K >= 4 ? 6 : 2;
+                        for (int s = 0; s < after; ++s) {
+                            const Pending pd{0.08f + 0.07f * float(s) + 0.04f * rnd(),
+                                             V3((rnd() - 0.5f) * 7.0f, ymin + 0.5f + rnd() * (ymax - ymin + 1.0f), 0.5f), mean, 0.6f + 0.4f * rnd()};
+                            if (pendN_ < 16) pend_[pendN_++] = pd;
+                        }
+                    }
+                    if (K >= 4 && !drop) {
+                        addShock(V3(0, yc, 0.5f), 18.0f, 0.03f, 0.8f);
+                        addEmbers(V3(0, yc, 0.4f), V3(4.2f, 3.0f, 0.5f), mean, int(80.0f * q));
+                    }
+                }
+                chargeRows_ = 0;
+                chargeP_ = 0;
                 if (drop) {
                     dropFlood = 1.0f;
+                    addEmbers(V3(0, 4.0f, 0.4f), V3(4.2f, 4.0f, 0.5f), lerp(accent_, V3(1, 1, 1), 0.3f), tier_ == 0 ? 50 : 110);
                     // Confetti of sparks from above over two bars.
                     for (int k = 0; k < (tier_ == 0 ? 120 : 260); ++k) {
                         const V3 p((rnd() - 0.5f) * 11.0f, 19.0f + rnd() * 4.0f, (rnd() - 0.5f) * 1.5f);
@@ -219,11 +557,68 @@ void View::onTick(const sim::World& w) {
                 break;
             case sim::EvEmpty:
                 emptyT_ = 0;
+                addShock(V3(0, 4.0f, 0.5f), 14.0f, 0.03f, 0.7f);
                 break;
+            case sim::EvLevelUp:
+            case sim::EvTrack: {
+                // A ring of light runs up the well and a shower of embers in the accent colour.
+                emptyT_ = 0;
+                addEmbers(V3(0, 9.0f, 0.4f), V3(4.2f, 9.0f, 0.4f), lerp(accent_, white, 0.3f), int((ev.type == sim::EvTrack ? 90.0f : 40.0f) * q));
+                if (ev.type == sim::EvTrack) addShock(V3(0, 9.0f, 0.5f), 16.0f, 0.03f, 0.8f);
+                break;
+            }
+            case sim::EvArmed:
+            case sim::EvGain: {
+                // GAIN fills: gold sparks run up the left rail; armed, it boils over.
+                const bool armed = ev.type == sim::EvArmed;
+                const float top = float(w.gain) / float(maxv(1, w.R.gainSize)) * (kWellH + 0.55f);
+                for (int k = 0; k < int((armed ? 60.0f : 8.0f) * q); ++k)
+                    addSpark(V3(-(kWellHalfW + 0.37f), armed ? rnd() * kWellH : top, 0.63f),
+                             V3((rnd() - 0.2f) * 3.0f, 2.0f + 6.0f * rnd(), 1.0f), design::kGold * (2.0f + 2.0f * rnd()), 0.3f + 0.4f * rnd(), 1.1f);
+                break;
+            }
             default:
                 break;
         }
     }
+    // A push that moved nothing (a wall or the stack beside it): the shard shoves into it and springs back, sparks there.
+    const int dir = in.left == in.right ? 0 : (in.right ? 1 : -1);
+    int want = dir != prevDir_ ? dir : 0;
+    if (in.dragCols) want = in.dragCols > 0 ? 1 : -1;
+    prevDir_ = i8(dir);
+    if (want && !moved && w.hasActive && bumpWait_ <= 0) {
+        bumpWait_ = 0.12f;
+        bumpV_ += float(want) * 2.6f;
+        leanV_ -= float(want) * 1.2f;
+        bool wall = false;
+        for (int k = 0; k < d.count; ++k) {
+            const int cx = w.ax + d.x[w.rot][k], cy = w.ay + d.y[w.rot][k];
+            if (!w.cellTaken(cx + want, cy)) continue;
+            wall = wall || cx + want < 0 || cx + want >= kW;
+            const V3 c = cellPos(float(cx) + 0.5f * float(want), float(cy));
+            for (int j = 0; j < int(4.0f * q + 0.5f); ++j)
+                addSpark(c, V3(-float(want) * (2.0f + 4.0f * rnd()), (rnd() - 0.5f) * 4.0f, 1.0f + rnd()), lerp(shardCol, white, 0.5f) * 3.0f, 0.15f,
+                         0.9f);
+        }
+        if (wall) impulse(V3(float(want) * 4.5f, drawY_ + 1.0f, kWallZ), 0.35f, 2.5f);
+    }
+    // Soft drop: the shard stretches and burns brighter, sheds light off its top, the well's air streams up past it.
+    soft_ = in.soft && w.hasActive;
+    if (soft_ && w.ay < prevAy_) {
+        for (int k = 0; k < d.count; ++k) {
+            const int cx = d.x[w.rot][k], cy = d.y[w.rot][k];
+            bool top = true;
+            for (int j = 0; j < d.count; ++j) top = top && !(d.x[w.rot][j] == cx && d.y[w.rot][j] == cy + 1);
+            if (!top) continue;
+            const V3 p = cellPos(drawX_ + float(cx), drawY_ + float(cy) + 0.5f);
+            addSpark(p + V3((rnd() - 0.5f) * 0.8f, 0, 0.3f), V3((rnd() - 0.5f) * 0.6f, 3.0f + 3.0f * rnd(), 0.3f),
+                     cellColour(sim::Cell{1, w.hue, d.grad[k]}) * 2.2f, 0.18f + 0.1f * rnd(), 0.9f);
+        }
+        for (int k = 0; k < int(2.0f * q + 0.5f); ++k)
+            addSpark(V3(drawX_ - 4.5f + rnd() * float(d.box + 1), drawY_ - 1.0f - 3.0f * rnd(), 0.6f), V3(0, 14.0f + 6.0f * rnd(), 0),
+                     lerp(accent_, white, 0.4f) * 1.2f, 0.12f, 0.5f);
+    }
+    if (w.hasActive) prevAy_ = w.ay;
     if (w.litMask && w.litMask != litMask_) {
         litMask_ = w.litMask;
         litFrom_ = w.tick;
@@ -322,7 +717,193 @@ void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
     burstFlash = expDecay(burstFlash, dt, 0.12f);
     dropFlood = expDecay(dropFlood, dt, 0.9f);
     chainZoom = expDecay(chainZoom, dt, 1.2f);
-    slamStreak_ = maxv(0.0f, slamStreak_ - dt / 0.1f);
+    // The motion's springs (stepped at 240 Hz or finer: they are stiff).
+    {
+        const int steps = maxv(1, int(std::ceil(dt * 240.0f)));
+        const float h = minv(dt, 0.1f) / float(steps);
+        auto spring = [&](float& x, float& v, float k, float c) {
+            v += (-k * x - c * v) * h;
+            x += v * h;
+        };
+        for (int i = 0; i < steps; ++i) {
+            spring(spin_, spinV_, 1500.0f, 42.0f);
+            spring(lean_, leanV_, 500.0f, 18.0f);
+            spring(bumpX_, bumpV_, 900.0f, 30.0f);
+            spring(camY_, camVY_, 380.0f, 15.0f);
+        }
+        lean_ = clampv(lean_, -0.16f, 0.16f);
+        bumpX_ = clampv(bumpX_, -0.15f, 0.15f);
+    }
+    stretch_ += ((soft_ ? 1.0f : 0.0f) - stretch_) * minv(1.0f, dt * 14.0f);
+    spawnT_ = minv(1.0f, spawnT_ + dt / 0.18f);
+    bumpWait_ -= dt;
+    beam_ = expDecay(beam_, dt, 0.1f);
+    punch_ = expDecay(punch_, dt, 0.09f);
+    slamPulse_ = expDecay(slamPulse_, dt, 0.08f);
+    floorShock_ = expDecay(floorShock_, dt, 0.35f);
+    impactLvl_ = expDecay(impactLvl_, dt, 0.1f);
+    const float q = tier_ == 0 ? 0.5f : 1.0f;
+    const V3 white(1, 1, 1);
+    o = 0;
+    for (int i = 0; i < thudN_; ++i) {
+        Thud& t = thud_[i];
+        t.t += dt;
+        // The shudder reaches the floor: glass dust and sparks thrown off the plinth either side.
+        if (!t.floorHit && t.t >= float(t.row) * 0.014f) {
+            t.floorHit = true;
+            if (t.power > 0.3f && t.row > 0) {
+                const V3 f(t.px, kFloorY + 0.05f, 0.6f);
+                for (int k = 0; k < int(18.0f * t.power * q); ++k) {
+                    const float side = rnd() < 0.5f ? -1.0f : 1.0f;
+                    addSpark(f + V3(side * (0.5f + 2.0f * rnd()), 0, 0), V3(side * (4.0f + 10.0f * rnd()), 1.0f + 3.0f * rnd(), 1.0f + 2.0f * rnd()),
+                             lerp(impactCol_, white, 0.5f) * 3.0f, 0.2f + 0.3f * rnd(), 1.2f);
+                }
+                for (int k = 0; k < 4; ++k)
+                    addPuff(f + V3((rnd() - 0.5f) * 3.0f, 0.1f, 0), V3((rnd() - 0.5f) * 3.0f, 0.4f, 0.3f), impactCol_ * 0.08f, 0.4f, 1.8f, 0.5f);
+            }
+        }
+        if (t.t < 0.6f) thud_[o++] = t;
+    }
+    thudN_ = o;
+    o = 0;
+    for (int i = 0; i < shockN_; ++i)
+        if ((shock_[i].t += dt) < shock_[i].life) shock_[o++] = shock_[i];
+    shockN_ = o;
+    o = 0;
+    for (int i = 0; i < laserN_; ++i)
+        if ((laser_[i].t += dt) < laser_[i].life) laser_[o++] = laser_[i];
+    laserN_ = o;
+    o = 0;
+    for (int i = 0; i < pendN_; ++i) {
+        pend_[i].t -= dt;
+        if (pend_[i].t <= 0) aftershock(pend_[i]);
+        else pend_[o++] = pend_[i];
+    }
+    pendN_ = o;
+    boom_ = expDecay(boom_, dt, 0.15f);
+    pillar_ = expDecay(pillar_, dt, 0.15f);
+    o = 0;
+    for (int i = 0; i < flareN_; ++i)
+        if ((flare_[i].t += dt) < flare_[i].life) flare_[o++] = flare_[i];
+    flareN_ = o;
+    // Firework shells: up under gravity trailing sparks, then a shower, a glitter of embers and a small flash-bang.
+    o = 0;
+    for (int i = 0; i < shellN_; ++i) {
+        Shell s = shell_[i];
+        s.v.y -= 9.0f * dt;
+        s.p = s.p + s.v * dt;
+        s.fuse -= dt;
+        if (rnd() < q) addSpark(s.p, s.v * 0.1f + V3((rnd() - 0.5f), (rnd() - 0.5f), 0), s.col * 2.5f, 0.25f + 0.15f * rnd(), 1.0f);
+        if (s.fuse > 0) {
+            shell_[o++] = s;
+            continue;
+        }
+        for (int k = 0; k < int(40.0f * q); ++k) {
+            const float a = rnd() * 6.2832f, sp = 5.0f + 7.0f * rnd();
+            addSpark(s.p, V3(std::cos(a) * sp, std::sin(a) * sp, (rnd() - 0.5f) * 3.0f), lerp(s.col, white, rnd() * 0.5f) * (3.0f + 2.0f * rnd()),
+                     0.45f + 0.45f * rnd(), 1.2f);
+        }
+        addEmbers(s.p, V3(0.6f, 0.6f, 0.2f), s.col, int(8.0f * q));
+        addFlare(s.p, lerp(s.col, white, 0.5f), 0.9f, 1.0f, 0.1f, 2.0f);
+    }
+    shellN_ = o;
+    // The charge before a burst: light sucked in from all round into the lit rows, the well rumbling, harder by its size.
+    if (chargeRows_ > 0 && litMask_) {
+        chargeT_ += dt;
+        chargeP_ = minv(1.0f, chargeT_ / maxv(0.05f, chargeDur_));
+        const float K = float(minv(chargeRows_, 5)), m = float(1 << minv(chargeRows_ - 1, 4));
+        float ymin = 99, ymax = -1;
+        for (int y = 0; y < kRows; ++y)
+            if ((litMask_ >> y) & 1u) ymin = minv(ymin, float(y)), ymax = maxv(ymax, float(y));
+        inhaleAcc_ += dt * 30.0f * m * q * (0.3f + chargeP_);
+        while (inhaleAcc_ >= 1.0f) {
+            inhaleAcc_ -= 1.0f;
+            const float a = rnd() * 6.2832f, r = (2.5f + 4.0f * rnd()) * (0.6f + 0.15f * K), life = 0.2f + 0.12f * rnd();
+            const V3 target((rnd() - 0.5f) * 8.0f, ymin + rnd() * (ymax - ymin + 1.0f), 0.5f);
+            const V3 p = target + V3(std::cos(a) * r, std::sin(a) * r * 0.8f, 0.3f);
+            addSpark(p, (target - p) * (1.6f / life), chargeCol_ * (2.0f + 2.5f * chargeP_), life, 0.9f + 0.4f * rnd());
+        }
+        shakePx = maxv(shakePx, chargeP_ * chargeP_ * 0.6f * K * tune.shakeScale);
+        if (rnd() < dt * 30.0f) impulse(V3((rnd() - 0.5f) * 8.0f, (ymin + ymax + 1.0f) * 0.5f, kWallZ), 0.05f * K * chargeP_, 2.0f);
+    } else {
+        chargeP_ = 0;
+        inhaleAcc_ = 0;
+    }
+    // The falling shard glints: sparks off its edges now and then; in a soft drop it burns, flames streaming off its top.
+    if (w.hasActive && showFalling) {
+        const sim::ShapeDef& d = sim::shapeDef(w.shape);
+        glintAcc_ += dt * 14.0f * q;
+        flameAcc_ += soft_ ? dt * 90.0f * q : 0.0f;
+        while (glintAcc_ >= 1.0f || flameAcc_ >= 1.0f) {
+            const bool flame = flameAcc_ >= 1.0f;
+            if (flame) flameAcc_ -= 1.0f;
+            else glintAcc_ -= 1.0f;
+            const int k = int(rnd() * float(d.count)) % d.count;
+            const V3 col = cellColour(sim::Cell{1, w.hue, d.grad[k]});
+            const V3 c = cellPos(drawX_ + float(d.x[w.rot][k]), drawY_ + float(d.y[w.rot][k]));
+            if (flame)
+                addSpark(c + V3((rnd() - 0.5f) * 0.9f, 0.3f + 0.3f * rnd(), 0.4f), V3((rnd() - 0.5f) * 1.2f, 5.0f + 6.0f * rnd(), 0.3f),
+                         lerp(col, white, 0.3f * rnd()) * (2.0f + 2.0f * rnd()), 0.15f + 0.15f * rnd(), 1.0f + 0.6f * rnd());
+            else
+                addSpark(c + V3((rnd() - 0.5f), (rnd() - 0.5f), 0.5f), V3((rnd() - 0.5f) * 1.5f, (rnd() - 0.5f) * 1.5f, 0.5f), lerp(col, white, 0.5f) * 2.5f,
+                         0.3f + 0.3f * rnd(), 0.8f);
+        }
+    } else {
+        glintAcc_ = flameAcc_ = 0;
+    }
+    // A lit row crackles: white sparks running along it until it bursts.
+    if (litMask_) {
+        int rows = 0;
+        for (u32 m = litMask_; m; m &= m - 1) ++rows;
+        crackleAcc_ += dt * 45.0f * float(rows) * q * (1.0f + chargeP_ * float(1 << minv(rows - 1, 4)) * 0.5f);
+        while (crackleAcc_ >= 1.0f) {
+            crackleAcc_ -= 1.0f;
+            int pick = int(rnd() * float(rows)) % rows, row = 0;
+            for (u32 m = litMask_; m; m &= m - 1, --pick)
+                if (pick == 0) {
+                    int b = 0;
+                    while (!((m >> b) & 1u)) ++b;
+                    row = b;
+                    break;
+                }
+            addSpark(V3((rnd() - 0.5f) * 9.0f, float(row) + rnd(), 0.55f), V3((rnd() - 0.5f) * 10.0f, (rnd() - 0.5f) * 3.0f, 0.5f),
+                     V3(0.8f, 0.9f, 1.0f) * (3.0f + 3.0f * rnd()), 0.08f + 0.08f * rnd(), 0.9f);
+        }
+    } else {
+        crackleAcc_ = 0;
+    }
+    // Danger: the top line drips sparks in its colour.
+    if (w.danger) {
+        dripAcc_ += dt * (w.danger == 2 ? 30.0f : 12.0f) * q;
+        while (dripAcc_ >= 1.0f) {
+            dripAcc_ -= 1.0f;
+            addSpark(V3((rnd() - 0.5f) * 9.0f, float(sim::kH), 0.55f), V3((rnd() - 0.5f) * 0.6f, -1.0f - 3.0f * rnd(), 0.2f),
+                     design::kDanger * (2.0f + 2.0f * rnd()), 0.4f + 0.4f * rnd(), 1.0f);
+        }
+    } else {
+        dripAcc_ = 0;
+    }
+    o = 0;
+    for (int i = 0; i < ghostN_; ++i)
+        if ((ghost_[i].t += dt) < 0.16f) ghost_[o++] = ghost_[i];
+    ghostN_ = o;
+    o = 0;
+    for (int i = 0; i < trailN_; ++i)
+        if ((trail_[i].t += dt) < 0.24f) trail_[o++] = trail_[i];
+    trailN_ = o;
+    o = 0;
+    for (int i = 0; i < swirlN_; ++i)
+        if ((swirl_[i].t += dt) < 0.2f) swirl_[o++] = swirl_[i];
+    swirlN_ = o;
+    o = 0;
+    for (int i = 0; i < puffN_; ++i) {
+        Puff p = puff_[i];
+        if ((p.age += dt) >= p.life) continue;
+        p.v = p.v * (1.0f - minv(1.0f, 2.2f * dt));
+        p.p = p.p + p.v * dt;
+        puff_[o++] = p;
+    }
+    puffN_ = o;
     if (outT_ >= 0) outT_ += dt;
     if (emptyT_ >= 0 && (emptyT_ += dt) > 1.2f) emptyT_ = -1;
     if (fade_ < 1.0f) {
@@ -420,14 +1001,57 @@ void View::buildCells(const sim::World& w, float alpha) {
             if (lit) core = tune.litCore + 2.0f * litT;
             if (outT_ >= 0) core *= 1.0f - clampv((outT_ - (1.0f - float(y) / float(kRows)) * bar * 0.85f) / (bar * 0.15f), 0.0f, 1.0f);
             const float dy = fallOffset(c.piece);
+            // Landings: the landed piece squashes about its foot and springs back, white-hot after a SLAM; the cells under it
+            // shudder down, the wave running to the floor, weaker away from the impact's column.
+            float ox = 0, oy = 0, sqx = 0, sqy = 0, heat = 0, rim = fl;
+            for (int i = 0; i < thudN_; ++i) {
+                const Thud& t = thud_[i];
+                if (c.piece == t.piece) {
+                    const float s = t.power * std::exp(-t.t / 0.07f) * std::cos(t.t * 40.0f);
+                    const float ky = -0.30f * s, kx = 0.18f * s;
+                    ox += (float(x) - 4.0f - t.px) * kx;
+                    oy += (float(y) + 0.5f - t.py) * ky;
+                    sqx += kx;
+                    sqy += ky;
+                    if (t.power > 0.3f) {
+                        const float e = std::exp(-t.t / 0.12f);
+                        heat = maxv(heat, 0.7f * e * (reduceFlashing ? 0.5f : 1.0f));
+                        core += 4.0f * t.power * e;
+                    }
+                } else if (y < t.row) {
+                    const float tt = t.t - float(t.row - y) * 0.014f;
+                    if (tt > 0) {
+                        const float e = t.power * std::exp(-std::fabs(float(x) - 4.0f - t.px) * 0.4f) * std::exp(-tt / 0.07f);
+                        oy -= 0.10f * e * std::sin(tt * 42.0f);
+                        rim = maxv(rim, 0.6f * e);
+                        core += 3.0f * e * (t.power > 0.3f ? 1.0f : 0.3f);  // a wave of light down through the stack
+                    }
+                }
+            }
+            if (lit && chargeRows_ > 0) {
+                // The charge: the lit rows heat to white, harder the bigger the burst coming.
+                const float K = float(minv(chargeRows_, 5));
+                heat = maxv(heat, chargeP_ * chargeP_ * minv(0.5f, 0.14f * K) * (reduceFlashing ? 0.5f : 1.0f));
+                core += 0.7f * chargeP_ * (K - 1.0f);
+                ox += (rnd() - 0.5f) * 0.03f * chargeP_ * K;  // trembling
+                oy += (rnd() - 0.5f) * 0.03f * chargeP_ * K;
+            }
             CellInst& ci = wd.cells[wd.cellCount++];
-            const V3 p = cellPos(float(x), float(y) + dy);
+            const V3 p = cellPos(float(x) + ox, float(y) + dy + oy);
             ci = {p.x, p.y, p.z, 1.0f, col.x, col.y, col.z, core, grad.x, grad.y, grad.z, axisY ? 1.0f : 0.0f, float(fused), float(nb),
-                  fl, lit ? 0.35f + 0.65f * litT : 0.0f};
+                  rim, lit ? 0.35f + 0.65f * litT : 0.0f, 0.0f, sqx, sqy, heat};
         }
-    // The falling shard: full light, drawn where it slides.
+    // The falling shard: full light, drawn where it slides, turned by its turn's spring and its lean, stretched by the soft
+    // drop, grown in on arrival (all about the middle of its box).
     if (w.hasActive && showFalling) {
         const sim::ShapeDef& d = sim::shapeDef(w.shape);
+        float px, py;
+        shardPivot(w, px, py);
+        const float half = float(d.box - 1) * 0.5f;
+        const float ang = spin_ + lean_, ca = std::cos(ang), sa = std::sin(ang);
+        const float u = spawnT_ - 1.0f, grow = 0.5f + 0.5f * (1.0f + 2.70158f * u * u * u + 1.70158f * u * u);  // ease out, overshooting
+        const float kx = -0.07f * stretch_, ky = 0.12f * stretch_;
+        const float born = 1.0f - spawnT_;
         for (int k = 0; k < d.count && wd.cellCount < WorldDraw::kMaxCells; ++k) {
             const int cx = d.x[w.rot][k], cy = d.y[w.rot][k];
             const sim::Cell c{1, w.hue, d.grad[k]};
@@ -444,9 +1068,10 @@ void View::buildCells(const sim::World& w, float alpha) {
             }
             const bool axisY = dot(gy, gy) > dot(gx, gx);
             const V3 grad = axisY ? gy : gx;
-            const V3 p = cellPos(drawX_ + float(cx), drawY_ + float(cy));
-            wd.cells[wd.cellCount++] = {p.x, p.y, p.z, 1.0f, col.x, col.y, col.z, fallCore, grad.x, grad.y, grad.z, axisY ? 1.0f : 0.0f,
-                                        float(fused), 0.0f, 0.0f, 0.0f};
+            const float rx = (float(cx) - half) * (1.0f + kx) * grow, ry = (float(cy) - half) * (1.0f + ky) * grow;
+            const V3 p(px + ca * rx - sa * ry, py + sa * rx + ca * ry, 0.0f);
+            wd.cells[wd.cellCount++] = {p.x, p.y, p.z, grow, col.x, col.y, col.z, fallCore + 0.8f * stretch_ + 2.0f * born, grad.x, grad.y,
+                                        grad.z, axisY ? 1.0f : 0.0f, float(fused), 0.0f, 0.8f * born, 0.0f, ang, kx, ky, 0.5f * born};
         }
     }
     // The HUD's minis: small unlit glass shards in the scene under the KEEP slot and the coming ones.
@@ -515,6 +1140,37 @@ void View::buildLightGrid(const sim::World& w) {
                 rgb[j][i][2] += b.z;
             }
         }
+    }
+    // The charge gathers light along the lit rows.
+    if (chargeRows_ > 0 && chargeP_ > 0.01f) {
+        const float lvl = chargeP_ * 0.18f * float(minv(chargeRows_, 5)) * (reduceFlashing ? 0.5f : 1.0f);
+        for (int j = 0; j < kGridH; ++j) {
+            const float wy = kGridY0 + (float(j) + 0.5f) * kGridSpanY / float(kGridH);
+            float k = 0;
+            for (int y = 0; y < kRows; ++y)
+                if ((litMask_ >> y) & 1u) k += std::exp(-(wy - float(y) - 0.5f) * (wy - float(y) - 0.5f) / 1.5f);
+            if (k < 0.01f) continue;
+            const V3 b = chargeCol_ * (lvl * minv(k, 1.5f));
+            for (int i = 0; i < kGridW; ++i) {
+                rgb[j][i][0] += b.x;
+                rgb[j][i][1] += b.y;
+                rgb[j][i][2] += b.z;
+            }
+        }
+    }
+    // A landing lights the glass and the wall round it for a moment.
+    if (impactLvl_ > 0.02f) {
+        const float lvl = impactLvl_ * (reduceFlashing ? 0.5f : 1.0f);
+        for (int j = 0; j < kGridH; ++j)
+            for (int i = 0; i < kGridW; ++i) {
+                const float wx = kGridX0 + (float(i) + 0.5f) * kGridSpanX / float(kGridW) - impactP_.x;
+                const float wy = kGridY0 + (float(j) + 0.5f) * kGridSpanY / float(kGridH) - impactP_.y;
+                const float k = lvl * std::exp(-(wx * wx + wy * wy) / 3.0f);
+                if (k < 0.002f) continue;
+                rgb[j][i][0] += impactCol_.x * k;
+                rgb[j][i][1] += impactCol_.y * k;
+                rgb[j][i][2] += impactCol_.z * k;
+            }
     }
     (void)w;
     // Blur [1 4 6 4 1] / 16, twice across and twice down.
@@ -612,12 +1268,14 @@ void View::buildLines(const sim::World& w) {
         const float f = 1.0f - s.age / s.life;
         V2 a, b;
         if (!project(s.p, a) || !project(s.p - s.v * 0.035f, b)) continue;
-        const V3 c = s.col * (f * f);
+        V3 c = s.col * (f * f);
+        if (s.life > 2.4f) c = c * (0.55f + 0.45f * std::sin(time * 11.0f + s.life * 40.0f));  // embers twinkle (a phase each)
         lines.line(b, a, s.width * 0.5f * rf, c * 0.25f, c, 0);
     }
     // Shock rings along a burst's row: an ellipse in front of the well, growing and fading.
     for (int i = 0; i < ringN_; ++i) {
         const Ring& g = ring_[i];
+        if (g.age < 0) continue;  // waiting
         const float u = g.age / g.life;
         const float rad = g.r0 + (g.r1 - g.r0) * (1.0f - (1.0f - u) * (1.0f - u));
         const V3 c = lerp(g.col, V3(1, 1, 1), 0.4f) * (1.4f * (1.0f - u) * (1.0f - u));
@@ -679,13 +1337,139 @@ void View::buildLines(const sim::World& w) {
             if (project(V3(cx, top, 0.5f), a) && project(V3(cx, bot, 0.5f), b)) lines.line(a, b, 3.0f * rf, col * 0.05f, col * 0.012f, 0, 12.0f);
         }
     }
-    // A SLAM's streak down its path.
-    if (slamStreak_ > 0) {
-        V2 a, b;
-        if (project(slamFrom_, a) && project(slamTo_, b)) {
-            const V3 c = V3(1, 1, 1) * (3.0f * slamStreak_);
-            lines.line(a, b, 2.2f * rf, c * 0.2f, c, 0, 6.0f);
+    // A SLAM's path: a wide streak of the piece's colour a column with a white core, collapsing down onto it.
+    for (int i = 0; i < trailN_; ++i) {
+        const Trail& t = trail_[i];
+        const float u = t.t / 0.24f, f = 1.0f - u, len = t.fallen * f * f;
+        for (int k = 0; k < t.n; ++k) {
+            V2 a, b;
+            const V3 bot(t.x[k], t.top[k] - 0.2f, 0.5f), top(t.x[k], t.top[k] + len, 0.5f);
+            if (!project(bot, a) || !project(top, b)) continue;
+            const float ppu = ppuAt(bot);
+            lines.line(a, b, 0.45f * ppu, t.col[k] * (1.6f * f), t.col[k] * (0.08f * f), kCapFlatStart, 8.0f);
+            lines.line(a, b, 0.07f * ppu, V3(1, 1, 1) * (2.6f * f), V3(1, 1, 1) * (0.15f * f), kCapFlatStart);
         }
+    }
+    // The charge of a burst of two rows or more: lightning jumping along the rows.
+    if (chargeRows_ >= 2 && chargeP_ > 0) {
+        const float K = float(minv(chargeRows_, 5));
+        float ymin = 99, ymax = -1;
+        for (int y = 0; y < kRows; ++y)
+            if ((litMask_ >> y) & 1u) ymin = minv(ymin, float(y)), ymax = maxv(ymax, float(y));
+        const float hw = 0.07f * ppuAt(V3(0, (ymin + ymax + 1.0f) * 0.5f, 0.55f));
+        const int arcs = int(1.0f + chargeP_ * K * 1.5f);
+        const V3 arcCol = V3(0.75f, 0.88f, 1.0f) * (2.5f + 4.0f * chargeP_) * (reduceFlashing ? 0.5f : 1.0f);
+        for (int a = 0; a < arcs; ++a) {
+            V3 p0((rnd() - 0.5f) * 8.5f, ymin + rnd() * (ymax - ymin + 1.0f), 0.6f);
+            const V3 p1((rnd() - 0.5f) * 8.5f, ymin + rnd() * (ymax - ymin + 1.0f), 0.6f);
+            V2 prev;
+            bool hp = project(p0, prev);
+            for (int j = 1; j <= 8; ++j) {
+                const float t = float(j) / 8.0f;
+                const V3 p = lerp(p0, p1, t) + (j < 8 ? V3((rnd() - 0.5f) * 0.5f, (rnd() - 0.5f) * 0.6f, 0) : V3(0, 0, 0));
+                V2 s;
+                if (!project(p, s)) continue;
+                if (hp) lines.line(prev, s, hw * 0.7f, arcCol, arcCol, 0, 3.0f);
+                prev = s;
+                hp = true;
+            }
+        }
+    }
+    // A big burst's pillar of light up the well, widening as it fades.
+    if (pillar_ > 0.02f) {
+        V2 a, b;
+        const V3 lo(0, kFloorY, 0.6f), hi(0, kWellH, 0.6f);
+        if (project(lo, a) && project(hi, b)) {
+            const float ppu = ppuAt(V3(0, boomY_, 0.6f)), f = pillar_ * pillar_ * (reduceFlashing ? 0.5f : 1.0f);
+            lines.line(a, b, (0.4f + 1.6f * (1.0f - pillar_)) * ppu, boomCol_ * (0.4f * f), boomCol_ * (0.4f * f), 0, 24.0f);
+            lines.line(a, b, 0.12f * ppu, V3(1, 1, 1) * (4.0f * f), V3(1, 1, 1) * (4.0f * f));
+        }
+    }
+    // Flash-bangs: a white-hot soft light, swelling a little as it dies, with a lens streak across it.
+    for (int i = 0; i < flareN_; ++i) {
+        const Flare& f = flare_[i];
+        const float u = f.t / f.life, k = (1.0f - u) * (1.0f - u) * f.level;
+        V2 s, a, b;
+        if (!project(f.p, s)) continue;
+        const float ppu = ppuAt(f.p);
+        glows.glow(s, f.radius * (0.7f + 0.5f * u) * ppu, f.col * (0.5f * k));
+        glows.glow(s, f.radius * 0.3f * ppu, V3(1, 1, 1) * (k * 1.5f));
+        if (project(f.p - V3(f.streak, 0, 0), a) && project(f.p + V3(f.streak, 0, 0), b)) {
+            lines.line(s, a, 0.10f * ppu, f.col * (1.4f * k), f.col * 0.0f, 0, 6.0f);
+            lines.line(s, b, 0.10f * ppu, f.col * (1.4f * k), f.col * 0.0f, 0, 6.0f);
+        }
+    }
+    // Bursts' blades: a bright line along the row, opening from the middle out past the walls, thinning and fading.
+    for (int i = 0; i < laserN_; ++i) {
+        const Laser& l = laser_[i];
+        const float u = l.t / l.life, open = 1.0f - (1.0f - minv(1.0f, u * 3.0f)) * (1.0f - minv(1.0f, u * 3.0f));
+        const float f = (1.0f - u) * (1.0f - u) * (reduceFlashing ? 0.5f : 1.0f);
+        const float half = (kWellHalfW + 2.5f) * open;
+        V2 a, m, b;
+        const V3 mid(0, l.y, 0.6f);
+        if (!project(V3(-half, l.y, 0.6f), a) || !project(mid, m) || !project(V3(half, l.y, 0.6f), b)) continue;
+        const float ppu = ppuAt(mid);
+        // (Rows burst together lie side by side: each blade a little dimmer, so the band they make isn't a wall of light.)
+        const float wd = (0.5f * (1.0f - u) + 0.05f) * ppu, g = f / (0.4f + 0.6f * l.size);
+        lines.line(m, a, wd, l.col * (2.0f * g), l.col * (0.2f * g), 0, 10.0f);
+        lines.line(m, b, wd, l.col * (2.0f * g), l.col * (0.2f * g), 0, 10.0f);
+        lines.line(a, b, 0.06f * ppu, V3(1, 1, 1) * (3.5f * f), V3(1, 1, 1) * (3.5f * f));
+    }
+    // Moves' afterimages: each cell smeared from where it was drawn to where it is.
+    if (w.hasActive && showFalling) {
+        const sim::ShapeDef& d = sim::shapeDef(w.shape);
+        for (int i = 0; i < ghostN_; ++i) {
+            const Ghost& g = ghost_[i];
+            if (g.shape != w.shape) continue;
+            const float f = (1.0f - g.t / 0.16f) * (1.0f - g.t / 0.16f);
+            for (int k = 0; k < d.count; ++k) {
+                V2 a, b;
+                const V3 from = cellPos(g.x + float(d.x[g.rot][k]), g.y + float(d.y[g.rot][k]));
+                const V3 to = cellPos(drawX_ + float(d.x[w.rot][k]), drawY_ + float(d.y[w.rot][k]));
+                if (!project(from, a) || !project(to, b)) continue;
+                const V3 c = cellColour(sim::Cell{1, g.hue, d.grad[k]});
+                lines.line(a, b, 0.42f * ppuAt(from), c * (0.45f * f), c * (1.1f * f), kCapFlatStart | kCapFlatEnd, 6.0f);
+            }
+        }
+    }
+    // Turns' swirls: two arcs round the shard's middle, brightest at their heads, sweeping the way it turned.
+    for (int i = 0; i < swirlN_; ++i) {
+        const Swirl& s = swirl_[i];
+        const float u = s.t / 0.2f, f = 2.0f * (1.0f - u) * (1.0f - u);
+        const float head = 0.785f + s.dir * kPi * 0.6f * (1.0f - (1.0f - u) * (1.0f - u)), r = s.radius * (1.0f + 0.15f * u);
+        const float hw = 0.08f * ppuAt(s.c);
+        for (int arc = 0; arc < 2; ++arc) {
+            V2 prev;
+            bool hp = false;
+            for (int j = 0; j <= 10; ++j) {
+                const float a = head + float(arc) * kPi - s.dir * 2.2f * (1.0f - float(j) / 10.0f);
+                V2 p;
+                if (!project(s.c + V3(std::cos(a) * r, std::sin(a) * r, 0), p)) continue;
+                if (hp) lines.line(prev, p, hw, s.col * (f * float(j - 1) / 10.0f), s.col * (f * float(j) / 10.0f));
+                prev = p;
+                hp = true;
+            }
+        }
+    }
+    // The arrival's beam down from the oculus.
+    if (beam_ > 0.02f) {
+        V2 a, b;
+        if (project(V3(beamP_.x, kWellH + 1.5f, 0.5f), a) && project(beamP_, b))
+            lines.line(a, b, 0.9f * beam_ * ppuAt(beamP_), beamCol_ * (0.05f * beam_), beamCol_ * (0.6f * beam_), 0, 10.0f);
+    }
+    // The landing's flash: a soft light at the contact, gone in a tenth of a second.
+    if (impactLvl_ > 0.05f) {
+        V2 s;
+        const V3 p = impactP_ + V3(0, 0, 0.6f);
+        if (project(p, s)) glows.glow(s, 2.6f * ppuAt(p), impactCol_ * (0.3f * impactLvl_ * (reduceFlashing ? 0.5f : 1.0f)));
+    }
+    // Glass dust: soft lights growing and fading.
+    for (int i = 0; i < puffN_; ++i) {
+        const Puff& p = puff_[i];
+        const float u = p.age / p.life, e = 1.0f - (1.0f - u) * (1.0f - u);
+        V2 s;
+        if (!project(p.p, s)) continue;
+        glows.glow(s, (p.r0 + (p.r1 - p.r0) * e) * ppuAt(p.p), p.col * ((1.0f - u) * (1.0f - u)));
     }
     // The top line: a dashed tell in the danger colour, solid when the stack is in danger (GAME_DESIGN 8.4).
     {
@@ -754,7 +1538,10 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
         const V3 side(1, 0, 0);
         cam.eye = cam.eye + side * (D * std::tan(sway));
         cam.target = cam.target + side * (D * std::tan(lean) * 0.5f);
-        const float zoom = 1.0f / (1.0f + chainZoom);
+        cam.eye.y += camY_;  // a landing's jolt
+        cam.target.y += camY_;
+        const float charge = chargeRows_ > 1 ? 0.007f * chargeP_ * float(minv(chargeRows_, 5) - 1) : 0.0f;  // drawn in by a charge
+        const float zoom = 1.0f / (1.0f + chainZoom + punch_ + charge * (reduceFlashing ? 0.5f : 1.0f));
         cam.eye = cam.target + (cam.eye - cam.target) * zoom;
         if (shakePx > 0.05f) {
             float depth = D;
@@ -820,9 +1607,13 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
     d.clear = bg0_;
     CompositeParams& c = d.comp;
     c.exposure = design::kExposure;
-    c.bloomStrength = design::kBloomStrength * (1.0f + (reduceFlashing ? 0.0f : 0.6f * dropFlood * dropFlood));
-    c.vignette = design::kVignette + (design::kVignetteBuild - design::kVignette) * buildAmount;
-    c.aberrationPx = tier_ >= 1 && !reduceFlashing ? 4.0f * burstFlash * refPx() : 0.0f;
+    // A big charge darkens the frame a little and closes the vignette just before the bang; the bang kicks bloom and colour split.
+    const float big = chargeRows_ > 1 ? float(minv(chargeRows_, 4) - 1) / 3.0f : 0.0f;
+    if (!reduceFlashing) c.exposure *= 1.0f - 0.12f * big * smoothstep(0.65f, 1.0f, chargeP_);
+    c.bloomStrength = design::kBloomStrength *
+                      (1.0f + (reduceFlashing ? 0.0f : 0.6f * dropFlood * dropFlood + 0.5f * slamPulse_ + 0.3f * boom_));
+    c.vignette = design::kVignette + (design::kVignetteBuild - design::kVignette) * buildAmount + 0.12f * big * chargeP_;
+    c.aberrationPx = tier_ >= 1 && !reduceFlashing ? (4.0f * burstFlash + 6.0f * slamPulse_ + 8.0f * boom_) * refPx() : 0.0f;
     c.grain = tier_ >= 1 ? tune.grain : 0.0f;
     {
         float sx, sy;
@@ -831,7 +1622,33 @@ void View::build(FrameDraw& d, const sim::World& w, float alpha) {
     c.floorLevel = tune.floorReflect;
     c.floorFade = 0.16f;
     c.rippleTime = time;
-    c.rippleAmp = look.feature == 1 ? 3.0f : 1.0f;
+    c.rippleAmp = (look.feature == 1 ? 3.0f : 1.0f) + 5.0f * floorShock_;
+    // The four strongest shock waves now: each runs out from its centre, easing, weakening as it goes.
+    {
+        float cur[kMaxShocks];
+        for (int i = 0; i < shockN_; ++i) {
+            const float u = shock_[i].t / shock_[i].life;
+            cur[i] = shock_[i].amp * (1.0f - u) * std::sqrt(1.0f - u);
+        }
+        for (int slot = 0; slot < 4; ++slot) {
+            int best = -1;
+            for (int i = 0; i < shockN_; ++i)
+                if (cur[i] > 0 && (best < 0 || cur[i] > cur[best])) best = i;
+            float* s = c.shock[slot];
+            s[0] = s[1] = s[2] = s[3] = 0;
+            if (best < 0) continue;
+            const Shock& k = shock_[best];
+            const float u = k.t / k.life;
+            float sx, sy;
+            if (cam.project(k.c, sx, sy)) {
+                s[0] = sx / float(w_);
+                s[1] = 1.0f - sy / float(h_);
+                s[2] = (0.3f + k.r1 * (1.0f - (1.0f - u) * (1.0f - u))) * ppuAt(k.c) / float(h_);
+                s[3] = cur[best];
+            }
+            cur[best] = 0;
+        }
+    }
     c.bloomLevels = tier_ == 0 ? 4 : tier_ == 1 ? 5 : 6;
     c.fxaa = tier_ >= 1;
 }

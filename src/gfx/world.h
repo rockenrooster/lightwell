@@ -46,8 +46,10 @@ struct CellInst {
     float r, g, b, core;       // colour at the centre (linear), core light (HDR x)
     float gr, gg, gb, axis;    // colour change per cell along the piece's axis (0 x, 1 y)
     float fused, neigh, flash, lit;  // fused sides (1 +x, 2 -x, 4 +y, 8 -y), taken neighbours (8 bits), rim flash, lit 0..1
+    float turn, sqx, sqy, heat;      // the view's motion (0 = at rest): turn about z (radians), squash x and y (scale - 1),
+                                     // white heat of the core 0..1
 };
-static_assert(sizeof(CellInst) == 64, "cell instance");
+static_assert(sizeof(CellInst) == 80, "cell instance");
 
 struct DebrisInst {
     float x, y, z, scale;

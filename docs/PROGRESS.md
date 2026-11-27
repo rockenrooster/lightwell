@@ -19,6 +19,28 @@ working directly (no subagents).
 | P6 Polish | PC and browser parts done: icon, REDUCE FLASHING and the flash audit, the first-launch tier probe (Android), the marched shaft on High, the top (cores out top-down over a bar, shaft narrowing), the empty well's ring, the keys on a computer's title, the layout lint over every screen at the eight frames and four landscape windows (SETTINGS gets a short layout), sanitizers. **The device matrix, the probe's check and the soak wait for a phone; the feel sign-off waits for the owner** | `captures/icon_512.png`, `captures/p6/flash/` |
 | P7 Release and web | `docs/RELEASE_PIPELINE.md` and `docs/RELEASE_CHECKLIST.md` written; the local release APK checked (2.98 MB, not debuggable, 16 KB aligned). 1.0.0, the repository, the release and Netlify wait for the owner's yes | |
 
+## Effects pass (2026-11-26, the owner: "everything's a visual effect", "go nuts", bursts 1x/2x/4x/8x by rows, no rings)
+
+- Every move is drawn: a shard grows in out of a beam from the oculus; glints off it; a move leans it, smears an afterimage,
+  throws sparks off its trailing edge and scrapes sparks along the stack; a push into a wall shoves it and springs back; a
+  turn spins it round (a spring) with a swirl of light; a blocked turn shudders; a soft drop stretches it and streams flame
+  off its top; KEEP pulls light in.
+- A SLAM is heavy by how far it fell: streaks a column collapsing onto it, the piece squashing white-hot on its foot, the
+  stack shuddering under it (a wave of light down to the floor, spray off the plinth), sparks, impact streaks, chips,
+  embers, glass dust, the wall dented and lit, the camera jolted and punched in, a pulse of aberration and bloom, a
+  refractive shock wave (the composite bends the image, its colours split at the front), the floor's mirror rippling.
+- Bursts scale with the rows at once: one row 1, two 2, three 4, four 8 (sparks, embers; chunks by the square root, as
+  they cover the frame). Before the burst the lit rows charge: light sucked in, lightning along them (two rows or more),
+  heating white, trembling, the well rumbling and drawing in. Then the flash-bang (a white-hot pop with a lens streak), a
+  shock wave, a blade of light along each row, from two rows sparks flung every way and firework shells (2, 5, 10); from
+  three a pillar of light up the well and aftershocks along the rows. No rings on explosions (the owner).
+- Lit rows crackle; danger drips sparks off the top line; a level or Track change showers embers; GAIN sparks up its rail.
+- The music plays at half volume (`tune.musicLevel` 0.5, the music and its reverb; the owner).
+- Checked: the flashing audit passes every effect picture both ways and the 4-row burst on all three tiers (at most 3
+  swings a second); `bench_burst` 0 heap allocations a frame, 39 draw calls, at most 1128 sparks and 733 chunks; the
+  browser 56 frames a second playing; tests, determinism, the flow test on the PC and in the browser. Pictures: `slam`,
+  `moves`, `burst2`, `burst3` (strips in `captures/p6/fx/`). Not yet seen on a phone.
+
 ## Forked from
 
 - GLOWTIDE `main` at `dff405a` (2026-11-25): `CMakeLists.txt`, `cmake/`, `scripts/`, `tools/` (not `band_table.py`),

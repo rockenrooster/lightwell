@@ -117,11 +117,12 @@ bool Game::setupPicture(const char* name) {
         place(sim::Rod, 1, 7, 12);
         return true;
     }
-    if (!std::strcmp(name, "burst4")) {
-        const char* w[5] = {"c..d.....", "ccddd....", "aaaabbbb.", "aaaabbbb.", "aaaabbbb."};
+    if (!std::strcmp(name, "burst4") || !std::strcmp(name, "burst3") || !std::strcmp(name, "burst2")) {
+        // A standing beam into the right-hand column: four, three or two rows at once (the bottom rows' gaps elsewhere).
         const char* w4[6] = {"..c..d...", ".cc.ddd..", "aaaaeeee.", "bbbbffff.", "aaaaeeee.", "bbbbffff."};
-        (void)w;
-        setWell(w4, 6);
+        const char* w3[6] = {"..c..d...", ".cc.ddd..", "aaaaeeee.", "bbbbffff.", "aaaaeeee.", "bbbb.fffb"};
+        const char* w2[6] = {"..c..d...", ".cc.ddd..", "aaaaeeee.", "bbbbffff.", "aaaa.eeeb", "bbbb.fffb"};
+        setWell(name[5] == '4' ? w4 : name[5] == '3' ? w3 : w2, 6);
         place(sim::Beam, 1, 6, 10);
         return true;
     }
@@ -130,6 +131,13 @@ bool Game::setupPicture(const char* name) {
         const char* w[5] = {"......e..", ".......d.", "ccccc....", "bbbbbb.b.", "aaaaaaaa."};
         setWell(w, 5);
         place(sim::Rod, 1, 7, 12);
+        return true;
+    }
+    if (!std::strcmp(name, "slam") || !std::strcmp(name, "moves")) {
+        // slam: a SLAM from high onto the concept's stack. moves: a turn, two moves right, a turn back, a push into the stack,
+        // a soft drop, then the SLAM (the motion effects, GAME_DESIGN 9).
+        setWell(kConcept, 7);
+        place(sim::HookL, 0, 3, 16);
         return true;
     }
     if (!std::strcmp(name, "drop")) {
@@ -189,8 +197,18 @@ void Game::tickPicture() {
         }
         return;
     }
-    // The strips' script: the shard SLAMs at tick 20 (the Drop is pressed then).
-    if (pictureTick_ == 20) keyPresses_ |= !std::strcmp(pictureName_, "drop") ? sim::kPressDrop : sim::kPressSlam;
+    // The strips' script: the shard SLAMs at tick 20 (the Drop is pressed then); `moves` has its own.
+    if (!std::strcmp(pictureName_, "moves")) {
+        const int t = pictureTick_;
+        if (t == 4) keyPresses_ |= sim::kPressCW;
+        keyRight_ = (t >= 12 && t < 13) || (t >= 20 && t < 21);
+        if (t == 28) keyPresses_ |= sim::kPressCCW;
+        keyLeft_ = t >= 36 && t < 37;
+        keyDown_ = t >= 44 && t < 70;
+        if (t == 80) keyPresses_ |= sim::kPressSlam;
+    } else if (pictureTick_ == 20) {
+        keyPresses_ |= !std::strcmp(pictureName_, "drop") ? sim::kPressDrop : sim::kPressSlam;
+    }
     tickRules();
 }
 
