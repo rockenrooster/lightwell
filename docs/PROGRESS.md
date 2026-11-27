@@ -17,7 +17,23 @@ working directly (no subagents).
 | P4 Audio | The band (ten songs), the glass set, timed one-shots, reverb, offline renders. **The owner's ears** | `captures/p4/*.wav` |
 | P5 The set | Ten Tracks as data (palette, glass, vault, song, vault feature); the attract run; the palette cross-fades over two seconds at a Track change | `captures/p5/tracks_sheet.png` |
 | P6 Polish | PC and browser parts done: icon, REDUCE FLASHING and the flash audit, the first-launch tier probe (Android), the marched shaft on High, the top (cores out top-down over a bar, shaft narrowing), the empty well's ring, the keys on a computer's title, the layout lint over every screen at the eight frames and four landscape windows (SETTINGS gets a short layout), sanitizers. **The device matrix, the probe's check and the soak wait for a phone; the feel sign-off waits for the owner** | `captures/icon_512.png`, `captures/p6/flash/` |
-| P7 Release and web | `docs/RELEASE_PIPELINE.md` and `docs/RELEASE_CHECKLIST.md` written; the local release APK checked (2.98 MB, not debuggable, 16 KB aligned). 1.0.0, the repository, the release and Netlify wait for the owner's yes | |
+| P7 Release and web | 1.0.0 (b25f0fe). Public repository https://github.com/rockenrooster/lightwell pushed 2026-11-27 with `[skip ci]` (no debug-signed release). The browser build is live at **https://lightwell-game.netlify.app** (site `lightwell-game`, "lightwell" was taken; one production deploy 2026-11-27 of build 1.0.0, 1.49 MB; draft and live pass `web_check.mjs` flow/play/reload). **Waits for the owner: `scripts\release-key.ps1`**, which sets the signing secrets and starts the first signed release; then the Moto checks | |
+
+## Fable passes (2026-11-26/27; the owner made Fable 5.2 the creative lead with full say over look and sound)
+
+One Fable agent did all of these; Opus briefed facts, verified (diff, tests, flow test, flash audit both ways, layout
+lint) and committed. All judged from stills and audio numbers; the owner listened on a phone through the PC's server.
+- The hardest SLAM's crack, v5 (approved: "sounds good"): v2's dry crackle in avalanches, no resonators. Then the hard
+  impact's visuals matched to it (cold-white hairline cracks only in glass, a glint per snap, no embers, one shallow
+  shock wave, a rigid stack) and made heavier (full thud under the crack, a 50-110 ms hold, a harder camera kick).
+- Bursts on one force ladder (rows, plus half a row a chain step): 1 a clean pop; 2 a 25 ms hold and the thud; 3 50 ms
+  and a ring; 4 75 ms and two rings; 5 or a chain 100 ms and three. The Drop tops it, with its own haptic (90 ms full,
+  40 ms gap, 60 ms aftershock). The Drop's flash is softer and longer and still at the audit's limit (3 swings a second).
+- Sound: clears no longer cut off (shatter and crash tails fade, the chord stab releases over 0.25 s, a stolen voice
+  fades over 30 ms); every pitched one-shot follows the bar's chord with whole-number glass overtones; the turn pluck is
+  about 5 dB quieter.
+- The HUD's Track line and the KEEP/NEXT labels are larger. The music slider's 100% (the default) is the old 20% (the
+  owner). The title shows `V<version>  BUILD <commit count>  <commit>` on local builds.
 
 ## Effects pass (2026-11-26, the owner: "everything's a visual effect", "go nuts", bursts 1x/2x/4x/8x by rows, no rings)
 

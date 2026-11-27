@@ -9,7 +9,7 @@ after `867c240`); the version becomes 1.0.0 on the owner's yes (P7).
 
 | Item | Value | Checked how |
 |---|---|---|
-| Package | `dev.lightwell.game`, version 0.1.0 (code 1; GitHub builds number themselves `build-<n>`) | `aapt2 dump badging` |
+| Package | `dev.lightwell.game`, version 1.0.0 (code 1; GitHub builds number themselves `build-<n>`) | `aapt2 dump badging` |
 | Android | minSdk 29 (Android 10), targetSdk 36 | `aapt2 dump badging` |
 | ABI | arm64-v8a only | `aapt2 dump badging` (`native-code`) |
 | Native code | CMake `Release`, stripped; `libmain.so` 1.01 MB (the ten songs and the glass set are made in code at start), `libSDL3.so` 1.78 MB | `tar -tvf` on the APK |
@@ -37,10 +37,13 @@ after `867c240`); the version becomes 1.0.0 on the owner's yes (P7).
 - **Credits** (in SETTINGS): Roboto (Apache 2.0), SDL 3 (zlib). Sound, music and art are made in code
   (`docs/LICENSES.md`).
 
-## GitHub releases (not set up)
+## GitHub releases
 
-The workflow is in `.github/workflows/release.yml` and `docs/RELEASE_PIPELINE.md` describes it. It waits for the owner's
-yes to create the public repository `rockenrooster/lightwell` and push.
+The repository `rockenrooster/lightwell` is public (2026-11-27, 1.0.0). The workflow is in
+`.github/workflows/release.yml` and `docs/RELEASE_PIPELINE.md` describes it. No release yet: the first push carried
+`[skip ci]` so no debug-signed build became "latest"; the first release starts when the owner runs
+`scripts\release-key.ps1`. The browser build is live at https://lightwell-game.netlify.app (one production deploy,
+2026-11-27).
 
 ## The owner's own steps
 
