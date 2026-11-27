@@ -209,7 +209,15 @@ static void testSave(const char* dir) {
     f = std::fopen(path, "wb");
     std::fputs("music=1\n", f);
     std::fclose(f);
-    LW_CHECK(loadSave(path, r) && r.musicPct == 50);
+    LW_CHECK(loadSave(path, r) && r.musicPct == 100);
+    f = std::fopen(path, "wb");  // the old 5x scale: off stays off, any other level becomes the new default
+    std::fputs("music_volume=0\n", f);
+    std::fclose(f);
+    LW_CHECK(loadSave(path, r) && r.musicPct == 0);
+    f = std::fopen(path, "wb");
+    std::fputs("music_volume=50\n", f);
+    std::fclose(f);
+    LW_CHECK(loadSave(path, r) && r.musicPct == 100);
     f = std::fopen(path, "wb");
     std::fputs("furthest=99\n", f);
     std::fclose(f);

@@ -13,7 +13,8 @@ struct SaveData {
     i64 best[10] = {};          // best score by start Track
     int longestChain = 0, largestBurst = 0;
     bool sound = true, haptics = true, reduceFlashing = false;
-    int musicPct = 50;          // SOUND, MUSIC: the music's volume, percent (0 off; the owner, 2026-11-26: half by default)
+    int musicPct = 100;         // SOUND, MUSIC: the music's volume, percent (0 off; the owner, 2026-11-26: full by default,
+                                // where full is the old scale's 20%: game.cpp kMusicFull)
     bool buttons = false;       // CONTROLS: false gestures, true on-screen buttons
     int dragPct = 100;          // drag sensitivity, percent
     int syncMs = 0;             // SOUND, SYNC (-150..150)

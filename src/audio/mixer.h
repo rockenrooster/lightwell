@@ -92,7 +92,7 @@ private:
     std::atomic<int> dropped_{0}, voicesInUse_{0};
     std::atomic<bool> tone_{false};
     bool effectsOn_ = true, paused_ = false;
-    float musicVolume_ = 0.5f;  // SETTINGS, MUSIC (the save's default until its settings arrive)
+    float musicVolume_ = 0.2f;  // SETTINGS, MUSIC (the save's default, 100% = 0.2 (game.cpp kMusicFull), until its settings arrive)
     i64 song_ = 0;  // samples mixed while the song ran
     std::atomic<i64> songOut_{0};
     std::atomic<double> stampOut_{0.0};

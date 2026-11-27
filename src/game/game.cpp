@@ -153,7 +153,9 @@ bool Game::init(const Args& args, const GameEnv& env) {
 }
 
 void Game::applySettings() {
-    mixer_.setEnabled(save_.sound, float(save_.musicPct) / 100.0f);
+    // The slider's 100% is the band at a fifth of its level (the owner, 2026-11-26: "20% should be the new 100%").
+    constexpr float kMusicFull = 0.2f;
+    mixer_.setEnabled(save_.sound, float(save_.musicPct) / 100.0f * kMusicFull);
     feedback_.setEnabled(save_.sound, save_.haptics);
     view_.reduceFlashing = save_.reduceFlashing;
     tune.dragCell = 0.9f * 100.0f / float(clampv(save_.dragPct, 50, 200));

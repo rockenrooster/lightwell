@@ -53,7 +53,11 @@ bool loadSave(const char* path, SaveData& out) {
             bool on = true;
             flag(on);
             if (!on) s.musicPct = 0;
-        } else if (!std::strcmp(k, "music_volume")) num(0, 100, s.musicPct);
+        } else if (!std::strcmp(k, "music_volume")) {  // the old scale (5x louder): off stays off, else the new default
+            int old = 50;
+            num(0, 100, old);
+            if (old == 0) s.musicPct = 0;
+        } else if (!std::strcmp(k, "music_level")) num(0, 100, s.musicPct);
         else if (!std::strcmp(k, "haptics")) flag(s.haptics);
         else if (!std::strcmp(k, "reduce_flashing")) flag(s.reduceFlashing);
         else if (!std::strcmp(k, "buttons")) flag(s.buttons);
@@ -84,7 +88,7 @@ bool writeSave(const char* path, const SaveData& s) {
     std::fprintf(f, "version=%d\nfurthest=%d\nstart=%d\nbest=", s.version, s.furthestTrack, s.startTrack);
     for (int i = 0; i < 10; ++i) std::fprintf(f, "%s%lld", i ? "," : "", (long long)s.best[i]);
     std::fprintf(f,
-                 "\nchain=%d\nburst=%d\nsound=%d\nmusic_volume=%d\nhaptics=%d\nreduce_flashing=%d\nbuttons=%d\ndrag=%d\nsync=%d\ntier=%d\n"
+                 "\nchain=%d\nburst=%d\nsound=%d\nmusic_level=%d\nhaptics=%d\nreduce_flashing=%d\nbuttons=%d\ndrag=%d\nsync=%d\ntier=%d\n"
                  "probed=%d\nnotice=%d\nrefresh60=%d\nhints=%u\n",
                  s.longestChain, s.largestBurst, s.sound, s.musicPct, s.haptics, s.reduceFlashing, s.buttons, s.dragPct, s.syncMs, s.tier,
                  s.probedTier, s.noticeSeen, s.refresh60, s.hints);
