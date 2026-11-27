@@ -479,7 +479,15 @@ void Game::tickRules() {
     if (mode_ == Mode::Play && !attract_ && !useBot_ && !newBestShown_ && bestAtStart_ > 0 && world_.score > bestAtStart_) {
         newBestShown_ = true;
         callout("NEW BEST", design::kGold, 1.4f);
-        mixer_.play(audio::kSndNewBest, 0.7f, 0, 1, -1);
+        {
+            // On the bar's chord root, as feedback.cpp's sounds (62: the reference note, D4).
+            int chord[4], root;
+            mixer_.chord(chord, root);
+            float r = std::pow(2.0f, float(root + chord[0] - 62) / 12.0f);
+            while (r >= 1.5f) r *= 0.5f;
+            while (r < 0.75f) r *= 2.0f;
+            mixer_.play(audio::kSndNewBest, 0.7f, 0, r, -1);
+        }
     }
 }
 

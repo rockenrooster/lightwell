@@ -19,7 +19,10 @@ const char* const kNames[kSndShatter0] = {"tick", "pluck", "knock", "slam", "hum
 // GAME_DESIGN 11.1: glass partials near 1, 2.76, 5.40, 8.93 with decays from 0.6 s down to 0.08 s, under a noise burst.
 struct Glass {
     float f0 = 440, decayScale = 1, noiseMs = 3, noiseGain = 0.25f, attackMs = 1.5f, gain = 1;
-    float ratios[4] = {1.0f, 2.76f, 5.40f, 8.93f};
+    // Whole-number overtones (the note, its octave, the fifth over that, two octaves): a glass tone with a pitch, so that
+    // played at a chord tone's ratio all of it is in the music's key (they were a bell's: 2.76, 5.40, 8.93, between the
+    // notes; the owner, 2026-11-26: "shouldn't the bell sounds and everything else be in key with the music too?").
+    float ratios[4] = {1.0f, 2.0f, 3.0f, 4.0f};
     float decays[4] = {0.6f, 0.30f, 0.15f, 0.08f};
     float amps[4] = {1.0f, 0.55f, 0.30f, 0.18f};
 };
@@ -196,7 +199,7 @@ void render(int id, float* x, int n, int rate) {
     switch (id) {
         case kSndTick: {
             Glass g;
-            g.f0 = 1760;
+            g.f0 = D4 * 6.0f;  // (the fifth over the reference note: feedback.cpp plays it at the chord root's ratio)
             g.decayScale = 0.05f;
             g.noiseMs = 2;
             addGlass(x, n, rate, g, 0, 1);
@@ -258,7 +261,7 @@ void render(int id, float* x, int n, int rate) {
         }
         case kSndGainClick: {
             Glass g;
-            g.f0 = 2400;
+            g.f0 = D4 * 8.0f;
             g.decayScale = 0.06f;
             g.noiseGain = 0.05f;
             addGlass(x, n, rate, g, 0, 6);
@@ -269,10 +272,10 @@ void render(int id, float* x, int n, int rate) {
             float a = 0, b = 0, c = 0, d = 0;
             for (int i = 0; i < n; ++i) {
                 const float t = float(i) / float(rate), u = t / seconds(kSndArmed);
-                a += kTau * 880.0f / float(rate);
-                b += kTau * 883.5f / float(rate);
-                c += kTau * 876.5f / float(rate);
-                d += kTau * 1760.0f / float(rate);
+                a += kTau * D4 * 3.0f / float(rate);
+                b += kTau * D4 * 3.012f / float(rate);
+                c += kTau * D4 * 2.988f / float(rate);
+                d += kTau * D4 * 6.0f / float(rate);
                 const float env = minv(1.0f, t * 8.0f) * (1.0f - u) * (0.7f + 0.3f * std::sin(kTau * 6.0f * t));
                 x[i] = env * (std::sin(a) + std::sin(b) + std::sin(c) + 0.4f * std::sin(d));
             }
@@ -285,7 +288,10 @@ void render(int id, float* x, int n, int rate) {
             Rng rng(8);
             for (int k = 0; k < 22; ++k) {
                 Glass g;
-                g.f0 = 700.0f + rng.f01() * 5000.0f;
+                // (In tune as the shatters: octaves and fifths of the reference note, a hair of detune each.)
+                static const float kTuned[6] = {2, 3, 4, 6, 8, 12};
+                const float pick = rng.f01() * 6.0f;
+                g.f0 = D4 * kTuned[minv(5, int(pick))] * (1.0f + (pick - std::floor(pick) - 0.5f) * 0.004f);
                 g.decayScale = 0.3f + rng.f01() * 1.6f;
                 g.gain = 0.25f;
                 g.noiseGain = 0.0f;
@@ -316,8 +322,9 @@ void render(int id, float* x, int n, int rate) {
         case kSndLevelUp:
         case kSndNewBest:
         case kSndEmpty: {
-            // Notes of D major as glass plucks: a two-note rise, a four-note figure, a wide chord.
-            const float semis[3][4] = {{7, 12, -99, -99}, {0, 4, 7, 12}, {0, 4, 7, 12}};
+            // Glass plucks on the reference note, its fifth and octaves (no third: played at a chord root's ratio they fit a
+            // major and a minor chord alike): a two-note rise, a four-note figure, a wide chord.
+            const float semis[3][4] = {{7, 12, -99, -99}, {0, 7, 12, 19}, {0, 7, 12, 19}};
             const int which = id == kSndLevelUp ? 0 : id == kSndNewBest ? 1 : 2;
             for (int k = 0; k < 4; ++k) {
                 if (semis[which][k] < -50) continue;
@@ -333,7 +340,7 @@ void render(int id, float* x, int n, int rate) {
         case kSndUiPress:
         case kSndUiBack: {
             Glass g;
-            g.f0 = id == kSndUiPress ? 1320 : 880;
+            g.f0 = D4 * (id == kSndUiPress ? 4.0f : 3.0f);  // (the note two octaves up; back, the fifth under it)
             g.decayScale = 0.08f;
             g.noiseGain = 0.1f;
             addGlass(x, n, rate, g, 0, 11);
@@ -343,7 +350,7 @@ void render(int id, float* x, int n, int rate) {
         case kSndClick:
         case kSndClickBar: {
             Glass g;
-            g.f0 = id == kSndClick ? 1000 : 1500;
+            g.f0 = D4 * (id == kSndClick ? 4.0f : 6.0f);
             g.decayScale = 0.04f;
             g.noiseGain = 0.3f;
             addGlass(x, n, rate, g, 0, 12);

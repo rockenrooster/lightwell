@@ -41,8 +41,22 @@ int Feedback::takeHaptics(int* out, int max) {
     return n;
 }
 
-void Feedback::uiTap() { play(kSndUiPress, 0.8f, 0, 1, -1); }
-void Feedback::uiBack() { play(kSndUiBack, 0.8f, 0, 1, -1); }
+namespace {
+// The ratio of the bar's chord root over the reference note, folded into three quarters to one and a half: the sounds
+// outside onTick (the interface's) sit in the music's key as the rest do.
+float rootRatio(auto* mixer) {
+    if (!mixer) return 1.0f;
+    int chord[4], root;
+    mixer->chord(chord, root);
+    float r = midiHz(float(root + chord[0])) / kRefHz;
+    while (r >= 1.5f) r *= 0.5f;
+    while (r < 0.75f) r *= 2.0f;
+    return r;
+}
+}  // namespace
+
+void Feedback::uiTap() { play(kSndUiPress, 0.8f, 0, rootRatio(mixer_), -1); }
+void Feedback::uiBack() { play(kSndUiBack, 0.8f, 0, rootRatio(mixer_), -1); }
 
 void Feedback::onTick(const sim::World& w, i64 anchor) {
     if (!mixer_) return;
@@ -64,9 +78,10 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
     for (int e = 0; e < w.eventCount; ++e) {
         const sim::Event& ev = w.events[e];
         switch (ev.type) {
-            case sim::EvMoved: play(kSndTick, 0.5f, float(w.ax) / 4.0f - 1.0f, 1.0f, -1); break;
+            // (A move's tick is the chord's fifth, a blocked one its root under that; every pitched sound here goes by the chord.)
+            case sim::EvMoved: play(kSndTick, 0.5f, float(w.ax) / 4.0f - 1.0f, fold(ratio(0, 0)), -1); break;
             case sim::EvTurned: play(kSndPluck, 0.26f, float(w.ax) / 4.0f - 1.0f, ratio(plucks++, 0), -1); break;
-            case sim::EvBlocked: play(kSndTick, 0.25f, 0, 0.7f, -1); break;
+            case sim::EvBlocked: play(kSndTick, 0.25f, 0, fold(ratio(0, 0)) * (2.0f / 3.0f), -1); break;
             case sim::EvLocked: {
                 // A lock: a glass knock pitched to the chord's root, lower the lower it lands. A SLAM: impact only, no dings
                 // or bongs (the owner, 2026-11-26).
@@ -118,14 +133,14 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
                 if (clinks++ % 2 == 0) play(kSndClink, 0.35f, 0, ratio(clinks / 2, 1), -1);
                 break;
             }
-            case sim::EvGain: play(kSndGainClick, 0.4f, -0.6f, 1.0f + 0.04f * float(ev.a), -1); break;
+            case sim::EvGain: play(kSndGainClick, 0.4f, -0.6f, fold(ratio(ev.a, 0)), -1); break;  // (up the chord's tones by the step)
             case sim::EvArmed:
                 play(kSndArmed, 0.6f, 0, ratio(0, 1), -1);
                 haptic(kHapticLight);
                 break;
             case sim::EvDropQueued: {
                 const i64 at = sampleOf(ev.atTick, ev.atSub);
-                play(kSndDropImpact, 1.0f, 0, 1.0f, at);
+                play(kSndDropImpact, 1.0f, 0, fold(ratio(0, 0)), at);
                 play(kSndCrash, 0.8f, 0, fold(ratio(0, 0)), at);
                 mixer_->section(sim::DropTime, at);
                 break;
