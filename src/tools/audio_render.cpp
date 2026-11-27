@@ -100,6 +100,7 @@ int renderAudio(const char* name, const char* out, float seconds, int track, con
             const double beat = bar / 4.0;
             const double t0 = 4 * bar;
             m.play(kSndShatter0 + 9, 1.0f, 0, 1, at(t0));
+            m.play(kSndSlam, 0.85f, 0, 0.84f, at(t0));  // (the thud under a four-row burst, as feedback.cpp)
             m.play(kSndCrash, 0.7f, 0, 1, at(t0));
             m.stab(4, 1, at(t0));
             for (int k = 1; k <= 2; ++k) {

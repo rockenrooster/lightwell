@@ -377,11 +377,11 @@ void View::impulse(V3 at, float strength, float radius) {
         }
 }
 
-void View::burstRow(int row, int cells, const V3* colours, const int* xs, int step, bool drop, float scale) {
+void View::burstRow(int row, int cells, const V3* colours, const int* xs, int step, bool drop, float scale, float reach) {
     const int perCell = tune.debrisPerCell > 0 ? int(tune.debrisPerCell) : (tier_ == 0 ? 4 : tier_ == 1 ? 7 : 10);
     const float sparkScale = tier_ == 0 ? 0.6f : 1.0f;
     // A bigger burst throws more and faster (scale 1 one row; up to 2 a row for four rows, 8 times one row's in all).
-    const float speed = 1.0f + 0.25f * (scale - 1.0f);
+    const float speed = (1.0f + 0.25f * (scale - 1.0f)) * reach;  // (reach: a bigger burst throws its glass farther up the well)
     V3 mean(0, 0, 0);
     for (int i = 0; i < cells; ++i) {
         const V3 c = cellPos(float(xs[i]), float(row));
@@ -554,6 +554,11 @@ void View::onTick(const sim::World& w, const sim::Input& in) {
                 const int k = maxv<int>(1, ev.a);
                 const float m = drop ? 8.0f : float(1 << minv(k - 1, 4));
                 const float scale = drop ? 1.0f : m / float(k);
+                // Its force: the rows (to 5), half a row more for each step of a chain. Everything that says "how hard" goes
+                // by it, each step up the ladder adding to the last: how far the glass and sparks are thrown (reach), how long
+                // the frame holds (none for one row), how hard the camera is kicked, how many blast rings run out.
+                const float F = drop ? 4.0f : minv(6.0f, float(minv(k, 5)) + 0.5f * float(maxv<int>(1, ev.b) - 1));
+                const float reach = drop ? 1.0f : 0.85f + 0.15f * F;
                 // By row: the colours and columns of its cells.
                 for (int row = 0; row < kRows; ++row) {
                     V3 cols[kW];
@@ -565,7 +570,7 @@ void View::onTick(const sim::World& w, const sim::Input& in) {
                         cols[n] = cellColour(sim::Cell{b.piece, b.hue, b.grad});
                         xs[n++] = b.x;
                     }
-                    if (n) burstRow(row, n, cols, xs, ev.b, drop, scale);
+                    if (n) burstRow(row, n, cols, xs, ev.b, drop, scale, reach);
                 }
                 // The flash-bang and one shock wave from the middle of the rows that burst, bigger by its size; from two rows
                 // on sparks are flung every way and firework shells go up to burst in the well (2, 5, 10); from three a pillar
@@ -586,23 +591,33 @@ void View::onTick(const sim::World& w, const sim::Input& in) {
                     const float rf = reduceFlashing ? 0.5f : 1.0f;
                     addShock(V3(0, yc, 0.5f), drop ? 16.0f : 4.0f + 3.0f * K,
                              drop ? 0.045f : 0.010f * std::pow(1.6f, K - 1.0f) + 0.004f * float(ev.b), drop ? 0.7f : 0.45f + 0.1f * K);
-                    shakePx = maxv(shakePx, 1.5f * std::pow(m, 0.75f) * tune.shakeScale);
-                    camVY_ += 0.7f * (K - 1.0f) * rf;
-                    punch_ = minv(0.06f, punch_ + 0.009f * (K - 1.0f) * rf);
+                    shakePx = maxv(shakePx, minv(14.0f, 2.0f * std::pow(m, 0.8f) + 1.5f * (F - K)) * tune.shakeScale);
+                    camVY_ += 1.1f * (F - 1.0f) * rf;
+                    punch_ = minv(0.06f, punch_ + 0.010f * (F - 1.0f) * rf);
+                    if (!drop) {
+                        // The hold: two rows a blink, four a full beat of the eye (0.075 s), five or a long chain 0.1 s.
+                        // (The hold shows the flash's first instant for its whole length, so that instant is a little dimmer.)
+                        const float hold = minv(0.1f, 0.025f * (F - 1.0f));
+                        hitStop_ = maxv(hitStop_, hold);
+                        burstFlash *= 1.0f - 3.0f * hold;
+                        // Blast rings from three rows: one, two, three, each wider and a moment after the last.
+                        for (int r = 0; r < int(F) - 2 && r < 3; ++r)
+                            addRing(V3(0, yc, 0.5f), mean * rf, 0.6f, 5.0f + 2.0f * F + 3.0f * float(r), 0.4f + 0.08f * float(r), 1.0f, 0.05f * float(r));
+                    }
                     boom_ = maxv(boom_, drop ? 0.0f : big);  // (the Drop floods the shaft and blooms already)
                     boomY_ = yc;
                     boomCol_ = mean;
-                    if (!drop) addFlare(V3(0, yc, 0.7f), lerp(mean, white, 0.6f), 1.0f + 0.7f * K, 0.8f + 0.4f * K, 0.08f + 0.03f * K, 4.0f + 3.0f * K);
+                    if (!drop) addFlare(V3(0, yc, 0.7f), lerp(mean, white, 0.6f), 1.0f + 0.7f * K, 0.8f + 0.3f * K, 0.08f + 0.03f * K, 4.0f + 3.0f * K);
                     if (K >= 2) {
                         for (int s = 0; s < int(14.0f * m * q); ++s) {
-                            const float a = rnd() * 6.2832f, sp = 14.0f + 30.0f * rnd();
+                            const float a = rnd() * 6.2832f, sp = (14.0f + 30.0f * rnd()) * reach;
                             addSpark(V3((rnd() - 0.5f) * 6.0f, yc + (rnd() - 0.5f) * (ymax - ymin + 1.0f), 0.6f),
                                      V3(std::cos(a) * sp, std::sin(a) * sp, (rnd() - 0.3f) * 6.0f), lerp(mean, white, rnd()) * (3.0f + 3.0f * rnd()),
-                                     0.18f + 0.25f * rnd(), 1.4f + 1.2f * rnd());
+                                     (0.18f + 0.25f * rnd()) * reach, 1.4f + 1.2f * rnd());
                         }
                         const int shells = drop ? 12 : K >= 4 ? 10 : K >= 3 ? 5 : 2;
                         for (int s = 0; s < shells; ++s) {
-                            const float a = kPi * 0.5f + (rnd() - 0.5f) * 2.2f, sp = 9.0f + 7.0f * rnd();
+                            const float a = kPi * 0.5f + (rnd() - 0.5f) * 2.2f, sp = (9.0f + 7.0f * rnd()) * reach;
                             const int h = int(rnd() * 3.0f) % 3;
                             const Shell sh{V3((rnd() - 0.5f) * 7.0f, ymin + 0.5f + rnd() * (ymax - ymin + 1.0f), 0.5f),
                                            V3(std::cos(a) * sp, std::sin(a) * sp, 0.6f), lerp(hue_[h], white, 0.25f), 0.25f + 0.3f * rnd()};

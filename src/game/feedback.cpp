@@ -93,13 +93,19 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
                 const int size = clampv(rows, 1, 4) - 1;
                 const i64 at = sampleOf(ev.atTick, ev.atSub);
                 static int variant = 0;
-                play(kSndShatter0 + size * 3 + (variant++ % 3), 0.75f + 0.08f * float(size), 0, ratio(ev.a - 1, 0) * 0.5f + 0.5f, at);
+                play(kSndShatter0 + size * 3 + (variant++ % 3), 0.7f + 0.1f * float(size), 0, ratio(ev.a - 1, 0) * 0.5f + 0.5f, at);
                 mixer_->stab(rows, ev.a, at);
-                if (size >= 3) play(kSndCrash, 0.7f, 0, 1.0f, at);
+                if (size >= 3) play(kSndCrash, rows >= 5 ? 0.85f : 0.7f, 0, 1.0f, at);
+                // The force under the glass: from two rows a thud on the same beat (the SLAM's, impact only), louder and lower
+                // by the rows, a little more in a chain. One row stays a clean pop.
+                if (rows >= 2) {
+                    const float r = float(minv(rows, 5) - 2);
+                    play(kSndSlam, minv(1.0f, 0.35f + 0.25f * r + 0.08f * float(maxv<int>(1, ev.a) - 1)), 0, 1.0f - 0.08f * r, at);
+                }
                 play(kSndHum, 0.35f + 0.1f * float(rows), 0, ratio(0, 0) * (1.0f + 0.06f * float(rows - 1)), -1);
                 break;
             }
-            case sim::EvBurst: haptic(ev.a >= 4 ? kHapticStrong : kHapticMedium); break;
+            case sim::EvBurst: haptic(ev.a >= 3 ? kHapticStrong : ev.a >= 2 ? kHapticMedium : kHapticLight); break;
             case sim::EvFell: {
                 static int clinks = 0;
                 if (clinks++ % 2 == 0) play(kSndClink, 0.35f, 0, ratio(clinks / 2, 1), -1);

@@ -55,7 +55,7 @@ public:
     int cellsDrawn() const { return wd.cellCount; }
     // Spawns a burst's light at a row (pictures use it without the rules). `scale`: the burst's size a row (more rows at once
     // are bigger: GAME_DESIGN 9, the owner's ask of 2026-11-26).
-    void burstRow(int row, int cells, const V3* colours, const int* xs, int step, bool drop, float scale = 1.0f);
+    void burstRow(int row, int cells, const V3* colours, const int* xs, int step, bool drop, float scale = 1.0f, float reach = 1.0f);
     void impulse(V3 at, float strength, float radius);
 
     WorldDraw wd;
