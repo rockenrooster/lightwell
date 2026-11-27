@@ -34,7 +34,7 @@ and `docs/TECH_SPEC.md` by section. The look target is `docs/concept/concept_gam
 | App icon and the browser's icons | `python -I -B tools\make_icon.py` |
 
 App arguments: `--scenario play|bench_idle|bench_burst|bench_play|sim_hash`, `--track N`, `--seed N`, `--bot
-play|sloppy|fast`, `--picture concept|track_N|danger|burst1..4|chain3|drop|slam|moves|track_change|hud_wide|screen_<notice|title|
+play|sloppy|fast`, `--picture concept|track_N|danger|burst1..4|chain3|drop|slam|slam_soft|slam_hard|moves|track_change|hud_wide|screen_<notice|title|
 title_update|pause|results|settings>`, `--tier low|medium|high`, `--screenshot x.png`, `--frames N`, `--strip K`,
 `--strip-step S`, `--res WxH`, `--dp-scale`, `--safe top,bottom`, `--set name=value` (`src/core/tuning.h`), `--silent`,
 `--no-audio`, `--offscreen`, `--flow-test`, `--lint`, `--fresh`, `--reduce-flashing`, `--mute bloom,lines`, `--no-hud`.

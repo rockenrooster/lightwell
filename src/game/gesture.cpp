@@ -14,15 +14,17 @@ void Gesture::sample(float x, float y, double t) {
     hist_[histN_++] = {x, y, t};
 }
 
-bool Gesture::recent(double t, double ms, float& dx, float& dy) const {
-    // The motion over the last `ms`: from the oldest sample inside the window to the newest.
+bool Gesture::recent(double t, double ms, float& dx, float& dy, double* dt) const {
+    // The motion over the last `ms`: from the oldest sample inside the window to the newest (and the time between them).
     dx = dy = 0;
+    if (dt) *dt = 0;
     if (histN_ < 2) return false;
     int i = histN_ - 1;
     while (i > 0 && (t - hist_[i - 1].t) * 1000.0 <= ms) --i;
     if (i == histN_ - 1) i = histN_ - 2;
     dx = hist_[histN_ - 1].x - hist_[i].x;
     dy = hist_[histN_ - 1].y - hist_[i].y;
+    if (dt) *dt = hist_[histN_ - 1].t - hist_[i].t;
     return true;
 }
 
@@ -69,6 +71,13 @@ void Gesture::move(i64 id, float x, float y, double t) {
         slammed_ = true;
         soft_ = false;
         presses_ |= sim::kPressSlam;
+        // How hard: the finger's speed over the last 50 ms in cells a second, against flickRef (a flick that fast is the
+        // default impact, 1); the view's SLAM hits harder or softer by it.
+        float vdx, vdy;
+        double vdt;
+        recent(t, 50.0, vdx, vdy, &vdt);
+        const float speed = vdy / cell_ / float(maxv(vdt, 0.008));
+        slamForce_ = clampv(std::pow(maxv(speed, 0.0f) / maxv(1.0f, tune.flickRef), 0.75f), 0.6f, 2.5f);
     }
     if (!kept_ && !slammed_ && -fdy >= tune.flickCells * cell_ && -fdy > 2.0f * std::fabs(fdx)) {
         kept_ = true;

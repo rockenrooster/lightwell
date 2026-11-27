@@ -138,6 +138,18 @@ static void testGesture() {
     g.move(1, 500, 620, 3.08);
     g.up(1, 500, 650, 3.1);
     LW_CHECK(g.take().presses == sim::kPressSlam);
+    {
+        // How hard: this flick (44 cells a second at its end) is about the default; one three times as fast hits harder.
+        const float normal = g.takeSlamForce();
+        LW_CHECK(normal > 0.85f && normal < 1.15f);
+        LW_CHECK(g.takeSlamForce() == 0.0f);
+        g.down(1, 500, 300, 7.0);
+        g.move(1, 500, 450, 7.01);
+        g.move(1, 500, 700, 7.03);
+        g.up(1, 500, 720, 7.04);
+        LW_CHECK(g.take().presses == sim::kPressSlam);
+        LW_CHECK(g.takeSlamForce() > 1.8f);
+    }
     g.down(1, 500, 700, 4.0);
     g.move(1, 500, 560, 4.04);
     g.move(1, 500, 380, 4.08);

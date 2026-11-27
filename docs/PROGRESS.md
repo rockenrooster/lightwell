@@ -29,6 +29,12 @@ working directly (no subagents).
   stack shuddering under it (a wave of light down to the floor, spray off the plinth), sparks, impact streaks, chips,
   embers, glass dust, the wall dented and lit, the camera jolted and punched in, a pulse of aberration and bloom, a
   refractive shock wave (the composite bends the image, its colours split at the front), the floor's mirror rippling.
+- A flick down's speed sets how hard its SLAM hits (the owner: "impact harder depending on how fast you swipe down"):
+  the finger's speed over the flick's last 50 ms, against `tune.flickRef` (45 cells a second = the default impact, the
+  one a key, the button and the bot give), to the power 0.75, 0.6 to 2.5. It scales the shock wave (wider, stronger,
+  longer), the stack's shudder, the camera, the sparks, impact streaks, chips, embers and dust; over the default the dust
+  rolls out along the stack and sparks splash up. The light grows only to 1.25 times the default (the flashing audit:
+  `slam_hard` passes both ways). `flickRef` wants checking on a phone: a normal flick there should read about 1.
 - Bursts scale with the rows at once: one row 1, two 2, three 4, four 8 (sparks, embers; chunks by the square root, as
   they cover the frame). Before the burst the lit rows charge: light sucked in, lightning along them (two rows or more),
   heating white, trembling, the well rumbling and drawing in. Then the flash-bang (a white-hot pop with a lens streak), a

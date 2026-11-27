@@ -133,9 +133,9 @@ bool Game::setupPicture(const char* name) {
         place(sim::Rod, 1, 7, 12);
         return true;
     }
-    if (!std::strcmp(name, "slam") || !std::strcmp(name, "moves")) {
-        // slam: a SLAM from high onto the concept's stack. moves: a turn, two moves right, a turn back, a push into the stack,
-        // a soft drop, then the SLAM (the motion effects, GAME_DESIGN 9).
+    if (!std::strcmp(name, "slam") || !std::strcmp(name, "slam_soft") || !std::strcmp(name, "slam_hard") || !std::strcmp(name, "moves")) {
+        // slam: a SLAM from high onto the concept's stack (slam_soft and slam_hard: the slowest and the fastest flick).
+        // moves: a turn, two moves right, a turn back, a push into the stack, a soft drop, then the SLAM (GAME_DESIGN 9).
         setWell(kConcept, 7);
         place(sim::HookL, 0, 3, 16);
         return true;
@@ -208,6 +208,8 @@ void Game::tickPicture() {
         if (t == 80) keyPresses_ |= sim::kPressSlam;
     } else if (pictureTick_ == 20) {
         keyPresses_ |= !std::strcmp(pictureName_, "drop") ? sim::kPressDrop : sim::kPressSlam;
+        if (!std::strcmp(pictureName_, "slam_soft")) slamForce_ = 0.6f;
+        if (!std::strcmp(pictureName_, "slam_hard")) slamForce_ = 2.5f;
     }
     tickRules();
 }

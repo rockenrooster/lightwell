@@ -348,6 +348,7 @@ void Game::setScreen(Screen s) {
 
 sim::Input Game::playerInput() {
     sim::Input in = gesture_.take();
+    if (const float f = gesture_.takeSlamForce(); f > 0) slamForce_ = f;
     in.left = keyLeft_;
     in.right = keyRight_;
     in.soft = in.soft || keyDown_;
@@ -412,7 +413,9 @@ void Game::tickRules() {
     }
     world_.step(in);
     ++ticksRun_;
+    view_.slamForce = useBot_ ? 1.0f : slamForce_;
     view_.onTick(world_, in);
+    if (in.presses & sim::kPressSlam) slamForce_ = 1;
     feedback_.onTick(world_, g_anchor);
     for (int e = 0; e < world_.eventCount; ++e) {
         const sim::Event& ev = world_.events[e];

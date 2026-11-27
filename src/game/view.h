@@ -41,6 +41,7 @@ public:
     Camera cam;
     float shakePx = 0;
     bool reduceFlashing = false;
+    float slamForce = 1;       // how hard a SLAM this tick hits (the flick's speed: 0.6 .. 2.5)
     bool showFalling = true;   // pictures may hide the shard
     float hudTopPx = 0, hudBottomPx = 0;
     bool wide = false;

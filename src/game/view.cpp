@@ -147,7 +147,12 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
     const bool slam = ev.a != 0;
     const int fallen = ev.b;
     const float q = tier_ == 0 ? 0.5f : 1.0f;
-    const float power = slam ? clampv(0.4f + float(fallen) / 12.0f, 0.4f, 1.0f) : 0.22f;
+    // Its weight: by how far it fell, times how hard the flick was (the owner, 2026-11-26: a faster swipe hits harder). The
+    // wave, the shudder, the camera and the particles take all of it; the light only a little over the default, so a hard
+    // SLAM is no brighter a flash.
+    const float force = slam ? clampv(slamForce, 0.6f, 2.5f) : 1.0f;
+    const float base = slam ? clampv(0.4f + float(fallen) / 12.0f, 0.4f, 1.0f) : 0.22f;
+    const float power = base * force, light = base * minv(force, 1.25f);
     const V3 white(1, 1, 1);
     float sx = 0, n = 0;
     int row = 99;
@@ -182,12 +187,12 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
             const int ns = int((slam ? 12.0f + 20.0f * power : 4.0f) * q + 0.5f);
             for (int k = 0; k < ns; ++k) {
                 const float side = rnd() < 0.5f ? -1.0f : 1.0f;
-                const float sp = slam ? 5.0f + 16.0f * rnd() : 2.0f + 4.0f * rnd();
+                const float sp = slam ? (5.0f + 16.0f * rnd()) * (0.7f + 0.3f * force) : 2.0f + 4.0f * rnd();
                 addSpark(foot + V3((rnd() - 0.5f) * 0.8f, 0.02f, (rnd() - 0.5f) * 0.6f),
                          V3(side * sp, (0.5f + 4.0f * rnd()) * (slam ? 1.0f : 0.5f), 0.5f + 3.0f * rnd()),
                          lerp(c, white, 0.2f + 0.6f * rnd()) * (slam ? 4.5f : 2.6f), 0.2f + 0.4f * rnd(), slam ? 1.6f + 1.0f * rnd() : 1.1f);
             }
-            const int np = slam ? 3 : 1;
+            const int np = slam ? int(1.0f + 2.0f * force) : 1;
             for (int k = 0; k < np; ++k) {
                 const float side = rnd() < 0.5f ? -1.0f : 1.0f;
                 addPuff(foot + V3(side * 0.3f, 0.1f, 0.3f), V3(side * (0.8f + 1.6f * rnd()) * (slam ? 1.8f : 0.6f), 0.3f + 0.7f * rnd(), 0.2f),
@@ -206,10 +211,10 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
         return;
     }
     const V3 contact(cx, float(row), 0.5f);
-    // Impact lines: fast streaks out along the contact, a few thrown up.
-    for (int k = 0; k < int(28.0f * q); ++k) {
+    // Impact lines: fast streaks out along the contact, a few thrown up; more and faster the harder the flick.
+    for (int k = 0; k < int(28.0f * (0.5f + 0.5f * force) * q); ++k) {
         const float a = k % 5 == 4 ? kPi * 0.5f + (rnd() - 0.5f) * 1.2f : (rnd() < 0.5f ? 0.0f : kPi) + (rnd() - 0.5f) * 0.5f;
-        const float sp = 26.0f + 22.0f * rnd();
+        const float sp = (26.0f + 22.0f * rnd()) * (0.7f + 0.3f * force);
         addSpark(contact + V3(0, 0.05f, 0), V3(std::cos(a) * sp, std::sin(a) * sp * 0.5f + 1.0f, 0), lerp(col, white, 0.7f) * 6.0f,
                  0.09f + 0.07f * rnd(), 1.6f + 0.8f * rnd());
     }
@@ -226,22 +231,36 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
             addSpark(V3(tr.x[i] + side * 0.45f, tr.top[i] + rnd() * float(fallen), 0.5f), V3(side * (2.0f + 4.0f * rnd()), -2.0f * rnd(), 0.5f),
                      lerp(tr.col[i], white, 0.4f) * 3.0f, 0.2f + 0.25f * rnd(), 1.0f);
         }
-    // A shock wave bends the whole frame.
-    addShock(contact, 5.0f + 5.0f * power, 0.012f + 0.02f * power, 0.45f);
+    // A shock wave bends the whole frame: wider, harder and longer the harder the hit.
+    addShock(contact, 5.0f + 5.0f * power, minv(0.06f, 0.012f + 0.02f * power), clampv(0.45f + 0.12f * (force - 1.0f), 0.38f, 0.65f));
+    // A hard flick (over the default): the glass dust rolls out along the stack in a wave, and a splash of sparks goes up.
+    if (force > 1.05f) {
+        const float over = force - 1.0f;
+        for (int k = 0; k < int((4.0f + 10.0f * over) * q); ++k) {
+            const float side = k % 2 ? 1.0f : -1.0f;
+            addPuff(contact + V3(side * 0.5f, 0.15f, -0.1f), V3(side * (4.0f + 6.0f * rnd()) * (0.6f + 0.4f * force), 0.3f + 0.6f * rnd(), 0.2f),
+                    lerp(col, white, 0.3f) * 0.10f, 0.3f, 1.2f + 0.6f * over, 0.45f + 0.25f * rnd());
+        }
+        for (int k = 0; k < int(30.0f * over * q); ++k) {
+            const float a = kPi * 0.5f + (rnd() - 0.5f) * 1.4f, sp = (8.0f + 10.0f * rnd()) * (0.7f + 0.3f * force);
+            addSpark(contact + V3((rnd() - 0.5f) * 1.5f, 0.1f, 0), V3(std::cos(a) * sp, std::sin(a) * sp, 1.0f + 2.0f * rnd()),
+                     lerp(col, white, 0.3f + 0.5f * rnd()) * (3.0f + 2.0f * rnd()), 0.35f + 0.35f * rnd(), 1.4f + 0.8f * rnd());
+        }
+    }
     // The wall: dented hard, a pool of the piece's colour.
     impulse(V3(cx, float(row), kWallZ), 0.7f + 1.4f * power, 4.0f + 4.0f * power);
-    const Pool p{V3(cx, float(row) + 0.3f, kWallZ), col, 3.0f + 3.0f * power, 0.7f, 0.0f};
+    const Pool p{V3(cx, float(row) + 0.3f, kWallZ), col, 3.0f + 3.0f * light, 0.7f, 0.0f};
     if (poolN_ < kMaxPools) pool_[poolN_++] = p;
     else pool_[int(rnd() * kMaxPools) % kMaxPools] = p;
     // The camera: jolted (the scene drops), punched in, shaken; a pulse of aberration and bloom; the floor's mirror ripples.
-    camVY_ += 3.4f * power * rf;
-    punch_ = minv(0.05f, punch_ + 0.028f * power * rf);
-    shakePx = maxv(shakePx, (3.0f + 6.0f * power) * tune.shakeScale);
-    slamPulse_ = maxv(slamPulse_, power);
-    floorShock_ = maxv(floorShock_, power);
+    camVY_ += 3.4f * minv(power, 2.0f) * rf;
+    punch_ = minv(0.06f, punch_ + 0.028f * minv(power, 1.8f) * rf);
+    shakePx = maxv(shakePx, (3.0f + 6.0f * minv(power, 1.8f)) * tune.shakeScale);
+    slamPulse_ = maxv(slamPulse_, light);
+    floorShock_ = maxv(floorShock_, minv(power, 1.8f));
     impactP_ = V3(cx, float(row), 0);
     impactCol_ = lerp(col, white, 0.35f);
-    impactLvl_ = 2.5f * power;
+    impactLvl_ = 2.5f * light;
     if (fallen > 0) {
         tr.fallen = float(fallen);
         tr.t = 0;
@@ -1007,7 +1026,7 @@ void View::buildCells(const sim::World& w, float alpha) {
             for (int i = 0; i < thudN_; ++i) {
                 const Thud& t = thud_[i];
                 if (c.piece == t.piece) {
-                    const float s = t.power * std::exp(-t.t / 0.07f) * std::cos(t.t * 40.0f);
+                    const float s = minv(t.power, 1.3f) * std::exp(-t.t / 0.07f) * std::cos(t.t * 40.0f);
                     const float ky = -0.30f * s, kx = 0.18f * s;
                     ox += (float(x) - 4.0f - t.px) * kx;
                     oy += (float(y) + 0.5f - t.py) * ky;
@@ -1016,15 +1035,16 @@ void View::buildCells(const sim::World& w, float alpha) {
                     if (t.power > 0.3f) {
                         const float e = std::exp(-t.t / 0.12f);
                         heat = maxv(heat, 0.7f * e * (reduceFlashing ? 0.5f : 1.0f));
-                        core += 4.0f * t.power * e;
+                        core += 4.0f * minv(t.power, 1.25f) * e;
                     }
                 } else if (y < t.row) {
                     const float tt = t.t - float(t.row - y) * 0.014f;
                     if (tt > 0) {
-                        const float e = t.power * std::exp(-std::fabs(float(x) - 4.0f - t.px) * 0.4f) * std::exp(-tt / 0.07f);
+                        const float fall = std::exp(-std::fabs(float(x) - 4.0f - t.px) * 0.4f) * std::exp(-tt / 0.07f);
+                        const float e = minv(t.power, 2.0f) * fall, el = minv(t.power, 1.25f) * fall;
                         oy -= 0.10f * e * std::sin(tt * 42.0f);
-                        rim = maxv(rim, 0.6f * e);
-                        core += 3.0f * e * (t.power > 0.3f ? 1.0f : 0.3f);  // a wave of light down through the stack
+                        rim = maxv(rim, 0.6f * el);
+                        core += 3.0f * el * (t.power > 0.3f ? 1.0f : 0.3f);  // a wave of light down through the stack
                     }
                 }
             }

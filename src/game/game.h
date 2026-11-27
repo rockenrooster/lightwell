@@ -161,6 +161,7 @@ private:
     // Keys held (GAME_DESIGN 4.2).
     bool keyLeft_ = false, keyRight_ = false, keyDown_ = false;
     u8 keyPresses_ = 0;
+    float slamForce_ = 1;  // how hard the next SLAM hits (a flick's speed; 1 for a key, the button, the bot)
     // The pause ring, the DROP button and KEEP's slot, pressed by touch.
     i64 uiFingers_[6] = {};
     int uiFingerCount_ = 0;

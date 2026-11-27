@@ -29,6 +29,7 @@
     X(dragCell, 0.9f)           /* a column for this fraction of a cell's width */                                   \
     X(flickCells, 3.0f)                                                                                               \
     X(flickMs, 120.0f)                                                                                                \
+    X(flickRef, 45.0f)          /* cells a second: a flick down this fast is the default SLAM; faster hits harder */ \
     X(tapMs, 200.0f)                                                                                                  \
     X(tapCells, 0.3f)                                                                                                 \
     X(softCells, 1.0f)          /* soft drop while the finger is this far below where it went down */                \

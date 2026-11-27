@@ -23,6 +23,12 @@ public:
     bool active() const { return active_; }
     // What the gestures asked for since the last call (presses and columns), and whether a soft drop is held.
     sim::Input take();
+    // How hard the last flick down was (0.6 .. 2.5, 1 at flickRef), 0 when none since the last call.
+    float takeSlamForce() {
+        const float f = slamForce_;
+        slamForce_ = 0;
+        return f;
+    }
 
 private:
     struct Sample {
@@ -30,7 +36,8 @@ private:
         double t;
     };
     void sample(float x, float y, double t);
-    bool recent(double t, double ms, float& dx, float& dy) const;
+    bool recent(double t, double ms, float& dx, float& dy, double* dt = nullptr) const;
+    float slamForce_ = 0;
     bool active_ = false;
     i64 id_ = 0;
     float cell_ = 96, width_ = 1080;
