@@ -151,7 +151,7 @@ private:
     void addPuff(V3 p, V3 v, V3 col, float r0, float r1, float life);
     void addRing(V3 c, V3 col, float r0, float r1, float life, float flat, float delay = 0.0f);
     void addShock(V3 c, float r1, float amp, float life, float delay = 0.0f);
-    void cracks(V3 contact, V3 col, float top);
+    void cracks(const sim::World& w, V3 contact, V3 col, float top);
     void addEmbers(V3 c, V3 spread, V3 col, int n);
     void addFlare(V3 p, V3 col, float radius, float level, float life, float streak);
     void landed(const sim::World& w, const sim::Event& ev);

@@ -114,8 +114,9 @@ void View::addShock(V3 c, float r1, float amp, float life, float delay) {
     *s = {c, -delay, life, r1, amp * (reduceFlashing ? 0.5f : 1.0f)};  // a negative age: it waits
 }
 
-void View::cracks(V3 contact, V3 col, float top) {
-    // Fractures running out from the contact, down and sideways through the stack (never above it: there is no glass there),
+void View::cracks(const sim::World& w, V3 contact, V3 col, float top) {
+    // Fractures running out from the contact through the glass: the stack and the piece itself (a segment over an empty cell
+    // is not drawn: there is nothing there to crack, and a line in the air reads as lightning),
     // each a line of straight runs and sharp kinks, some forking. They go as the sound does (synth.cpp, renderCrack): a few
     // snap out at the hit, the rest in the 0.3 s after, each in jumps of two or three segments with lengthening waits, done
     // by about 0.6 s; the light lasts as long as the sound (0.85 s). Cold white, only a trace of the piece's colour.
@@ -123,14 +124,17 @@ void View::cracks(V3 contact, V3 col, float top) {
     crackT_ = 0;
     crackLife_ = 0.85f;
     crackCol_ = lerp(col, V3(0.8f, 0.92f, 1.0f), 0.85f);
+    auto glass = [&](V3 a, V3 b) {
+        const int x = int(std::floor((a.x + b.x) * 0.5f + 4.5f)), y = int(std::floor((a.y + b.y) * 0.5f));
+        return x >= 0 && x < kW && y >= 0 && y < kRows && w.grid[y][x].piece != 0;
+    };
     auto run = [&](V3 p, float a, int segs, float at) {
         float gap = 0.03f + 0.04f * rnd();
         for (int s = 0; s < segs && crackN_ < kMaxCracks; ++s) {
             a += (rnd() - 0.5f) * (s % 3 == 2 ? 1.6f : 0.3f);
             const float len = 0.3f + 0.4f * rnd();
-            V3 q = p + V3(std::cos(a) * len, std::sin(a) * len, 0);
-            if (q.y > contact.y) q.y = p.y, a = -a;
-            crack_[crackN_++] = {p, q, at};
+            const V3 q = p + V3(std::cos(a) * len, std::sin(a) * len, 0);
+            if (glass(p, q)) crack_[crackN_++] = {p, q, at};
             at += len / 200.0f;
             if (s % 3 == 2) at += gap, gap *= 1.6f;
             p = q;
@@ -141,9 +145,8 @@ void View::cracks(V3 contact, V3 col, float top) {
                 float bt = at;
                 for (int k = 0; k < 3 && crackN_ < kMaxCracks; ++k) {
                     const float bl = 0.25f + 0.3f * rnd();
-                    V3 r2 = r + V3(std::cos(b + (rnd() - 0.5f) * 0.9f) * bl, std::sin(b + (rnd() - 0.5f) * 0.9f) * bl, 0);
-                    r2.y = minv(r2.y, contact.y);
-                    crack_[crackN_++] = {r, r2, bt};
+                    const V3 r2 = r + V3(std::cos(b + (rnd() - 0.5f) * 0.9f) * bl, std::sin(b + (rnd() - 0.5f) * 0.9f) * bl, 0);
+                    if (glass(r, r2)) crack_[crackN_++] = {r, r2, bt};
                     bt += bl / 200.0f;
                     r = r2;
                 }
@@ -152,7 +155,7 @@ void View::cracks(V3 contact, V3 col, float top) {
     };
     const int mains = 5 + int(6.0f * top);
     for (int m = 0; m < mains; ++m) {
-        const float a = -kPi * 0.5f + (rnd() - 0.5f) * kPi * 0.95f;  // down and sideways
+        const float a = m % 4 == 3 ? rnd() * kPi : -kPi * 0.5f + (rnd() - 0.5f) * kPi * 0.95f;  // most down into the stack, some up the piece
         run(V3(contact.x + (rnd() - 0.5f) * 1.2f, contact.y, 0.56f), a, 6 + int(rnd() * 4.0f), m < 3 ? 0.0f : 0.03f + 0.3f * rnd());
     }
 }
@@ -303,7 +306,7 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
     // shards, the camera kicked harder.
     if (top > 0) {
         hitStop_ = maxv(hitStop_, 0.035f + 0.035f * top);
-        cracks(contact, col, top);
+        cracks(w, contact, col, top);
         for (int k = 0; k < int((4.0f + 8.0f * top) * q); ++k)
             addDebris(contact + V3((rnd() - 0.5f) * 1.2f, 0.2f, 0), V3((rnd() - 0.5f) * 16.0f, 6.0f + 8.0f * rnd(), 2.0f + 4.0f * rnd()), col,
                       0.12f + 0.1f * rnd());
@@ -1479,7 +1482,7 @@ void View::buildLines(const sim::World& w) {
             lines.line(a, b, 0.12f * ppu, V3(1, 1, 1) * (4.0f * f), V3(1, 1, 1) * (4.0f * f));
         }
     }
-    // A hard SLAM's cracks: each segment shows as the crack reaches it, a white glint when new, hair-thin in a faint cold glow.
+    // A hard SLAM's cracks: each segment shows as the crack reaches it, a white glint when new (the snap), then a hairline in a faint cold glow.
     if (crackT_ >= 0 && crackN_ > 0) {
         const float u = crackT_ / crackLife_, f = (1.0f - u) * (reduceFlashing ? 0.5f : 1.0f);
         const float ppu = ppuAt(crack_[0].a);
@@ -1490,7 +1493,7 @@ void View::buildLines(const sim::World& w) {
             if (!project(s.a, a) || !project(s.b, b)) continue;
             const float fresh = std::exp(-(crackT_ - s.at) / 0.06f);
             lines.line(a, b, 0.06f * ppu, crackCol_ * (0.35f * f), crackCol_ * (0.35f * f), 0, 4.0f);
-            lines.line(a, b, 0.03f * ppu, V3(1, 1, 1) * ((2.0f + 4.0f * fresh) * f), V3(1, 1, 1) * ((2.0f + 4.0f * fresh) * f));
+            lines.line(a, b, 0.022f * ppu, V3(1, 1, 1) * ((1.2f + 5.0f * fresh) * f), V3(1, 1, 1) * ((1.2f + 5.0f * fresh) * f));
         }
     }
     // Flash-bangs: a white-hot soft light, swelling a little as it dies, with a lens streak across it.

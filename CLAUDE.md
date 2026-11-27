@@ -44,7 +44,10 @@ failed. Log tags: `LIGHTWELL`, `LWBENCH`, `LWSIM`, `LWLIFE`, `FLOW`.
 
 ## Owner's rules (they hold for every run)
 
-- **No subagents**: one agent works directly.
+- **No subagents**: one agent works directly, except creative work: **Fable 5.2 is the creative lead** (the owner,
+  2026-11-26) with full say over the visuals and the sounds it designs. A Fable subagent gets facts only (the owner's
+  words, code and lines, commands, these rules), never another model's guesses or taste; the main agent verifies and
+  relays.
 - **PC runs are silent and off screen** (`--silent --offscreen`), on **at most 4 CPU cores**. Phones keep their sound.
 - **Shared devices** (PLAN 3): every adb command with `-s <serial>`; nothing device-wide; check the foreground app
   first; take the lock file in `D:\Stuff\DevFolder\Android_Games\Raveform\captures\locks\`; force-stop only
