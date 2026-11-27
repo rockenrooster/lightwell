@@ -370,7 +370,7 @@ void Game::drawTitle(float dt) {
     }
     char ver[64];
     if (LW_BUILD_NUMBER > 0) std::snprintf(ver, sizeof ver, "V%s  BUILD %d", LW_VERSION, LW_BUILD_NUMBER);
-    else std::snprintf(ver, sizeof ver, "V%s  %s", LW_VERSION, LW_COMMIT);
+    else std::snprintf(ver, sizeof ver, "V%s  BUILD %d  %s", LW_VERSION, LW_COMMIT_COUNT, LW_COMMIT);
     for (char* c = ver; *c; ++c) *c = char(std::toupper(static_cast<unsigned char>(*c)));
     uiTop_.text(ver, W - L.safe.right - L.px(10), L.bottom() - L.px(12), L.px(11), rgba(kMuted), rgba(kInk, 0), 0, Align::Right);
 }
