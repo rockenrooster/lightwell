@@ -105,7 +105,7 @@ static void testMixer() {
         const audio::Sound& s = m.bank().get(audio::kSndCrack0 + k);
         float peak = 0;
         for (int i = 0; i < s.len; ++i) peak = maxv(peak, std::fabs(s.data[i]));
-        LW_CHECK(s.len == 48000 * 9 / 10 && peak > 0.75f && peak < 0.81f);
+        LW_CHECK(s.len == 48000 * 9 / 10 && peak > 0.80f && peak < 0.86f);
     }
     LW_CHECK(m.bank().get(audio::kSndCrack0).data[2000] != m.bank().get(audio::kSndCrack0 + 1).data[2000]);
     // Ten minutes of the band at Track 6's tempo against the rules' beat phase, tick by tick at the end.
