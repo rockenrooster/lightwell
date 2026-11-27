@@ -115,8 +115,8 @@ void View::addShock(V3 c, float r1, float amp, float life, float delay) {
 }
 
 void View::cracks(const sim::World& w, V3 contact, V3 col, float top) {
-    // Fractures running out from the contact through the glass: the stack and the piece itself (a segment over an empty cell
-    // is not drawn: there is nothing there to crack, and a line in the air reads as lightning),
+    // Fractures running out from the contact through the glass: the stack and the piece itself (a crack stops at an empty cell:
+    // there is nothing there to crack, and a line in the air reads as lightning; one that starts over a gap goes up instead),
     // each a line of straight runs and sharp kinks, some forking. They go as the sound does (synth.cpp, renderCrack): a few
     // snap out at the hit, the rest in the 0.3 s after, each in jumps of two or three segments with lengthening waits, done
     // by about 0.6 s; the light lasts as long as the sound (0.85 s). Cold white, only a trace of the piece's colour.
@@ -133,8 +133,10 @@ void View::cracks(const sim::World& w, V3 contact, V3 col, float top) {
         for (int s = 0; s < segs && crackN_ < kMaxCracks; ++s) {
             a += (rnd() - 0.5f) * (s % 3 == 2 ? 1.6f : 0.3f);
             const float len = 0.3f + 0.4f * rnd();
-            const V3 q = p + V3(std::cos(a) * len, std::sin(a) * len, 0);
-            if (glass(p, q)) crack_[crackN_++] = {p, q, at};
+            V3 q = p + V3(std::cos(a) * len, std::sin(a) * len, 0);
+            if (s == 0 && !glass(p, q)) a = -a, q = p + V3(std::cos(a) * len, std::sin(a) * len, 0);
+            if (!glass(p, q)) break;
+            crack_[crackN_++] = {p, q, at};
             at += len / 200.0f;
             if (s % 3 == 2) at += gap, gap *= 1.6f;
             p = q;
@@ -146,7 +148,8 @@ void View::cracks(const sim::World& w, V3 contact, V3 col, float top) {
                 for (int k = 0; k < 3 && crackN_ < kMaxCracks; ++k) {
                     const float bl = 0.25f + 0.3f * rnd();
                     const V3 r2 = r + V3(std::cos(b + (rnd() - 0.5f) * 0.9f) * bl, std::sin(b + (rnd() - 0.5f) * 0.9f) * bl, 0);
-                    if (glass(r, r2)) crack_[crackN_++] = {r, r2, bt};
+                    if (!glass(r, r2)) break;
+                    crack_[crackN_++] = {r, r2, bt};
                     bt += bl / 200.0f;
                     r = r2;
                 }
@@ -282,9 +285,9 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
             addSpark(V3(tr.x[i] + side * 0.45f, tr.top[i] + rnd() * float(fallen), 0.5f), V3(side * (2.0f + 4.0f * rnd()), -2.0f * rnd(), 0.5f),
                      lerp(tr.col[i], white, 0.4f) * 3.0f, 0.2f + 0.25f * rnd(), 1.0f);
         }
-    // A shock wave bends the whole frame: wider, harder and longer the harder the hit (the hardest: half as deep and
+    // A shock wave bends the whole frame: wider, harder and longer the harder the hit (the hardest: barely a tremor and
     // shorter, the glass is stiff).
-    addShock(contact, 5.0f + 5.0f * power, minv(0.06f, 0.012f + 0.02f * power) * (1.0f - 0.5f * top),
+    addShock(contact, 5.0f + 5.0f * power, minv(0.06f, 0.012f + 0.02f * power) * (1.0f - 0.85f * top),
              clampv(0.45f + 0.12f * (force - 1.0f), 0.38f, 0.65f) * (1.0f - 0.35f * top));
     // A hard flick (over the default): the glass dust rolls out along the stack in a wave, and a splash of sparks goes up
     // (the hardest: little dust, the splash whiter and gone in half the time).
@@ -313,9 +316,9 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
         camVY_ += 1.2f * top * rf;
         punch_ = minv(0.07f, punch_ + 0.015f * top * rf);
     }
-    // The wall: dented hard, a pool of the piece's colour.
+    // The wall: dented hard, a pool of the piece's colour (the hardest: a colder, shorter one, a flash and not a fog).
     impulse(V3(cx, float(row), kWallZ), 0.7f + 1.4f * power, 4.0f + 4.0f * power);
-    const Pool p{V3(cx, float(row) + 0.3f, kWallZ), col, 3.0f + 3.0f * light, 0.7f, 0.0f};
+    const Pool p{V3(cx, float(row) + 0.3f, kWallZ), lerp(col, V3(0.8f, 0.92f, 1.0f), 0.7f * top), 3.0f + 3.0f * light, 0.7f - 0.35f * top, 0.0f};
     if (poolN_ < kMaxPools) pool_[poolN_++] = p;
     else pool_[int(rnd() * kMaxPools) % kMaxPools] = p;
     // The camera: jolted (the scene drops), punched in, shaken; a pulse of aberration and bloom; the floor's mirror ripples.
@@ -325,7 +328,7 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
     slamPulse_ = maxv(slamPulse_, light);
     floorShock_ = maxv(floorShock_, minv(power, 1.8f));
     impactP_ = V3(cx, float(row), 0);
-    impactCol_ = lerp(col, white, 0.35f);
+    impactCol_ = lerp(col, top > 0 ? V3(0.8f, 0.92f, 1.0f) : white, 0.35f + 0.5f * top);
     impactLvl_ = 2.5f * light;
     if (fallen > 0) {
         tr.fallen = float(fallen);
@@ -747,9 +750,21 @@ void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
         hitStop_ -= real;
         dt = 0;
     }
-    if (crackT_ >= 0 && (crackT_ += real) > crackLife_) {
-        crackT_ = -1;
-        crackN_ = 0;
+    if (crackT_ >= 0) {
+        // A glint of white chips off each segment's tip as the crack reaches it: the crackle, seen.
+        const float was = crackT_;
+        crackT_ += real;
+        for (int i = tier_ == 0 ? crackN_ : 0; i < crackN_; ++i) {
+            const CrackSeg& c = crack_[i];
+            if (c.at < was || c.at >= crackT_) continue;
+            for (int k = 0; k < 2; ++k)
+                addSpark(c.b, V3((rnd() - 0.5f) * 5.0f, (rnd() - 0.3f) * 4.0f, 0.5f + rnd()), V3(0.8f, 0.92f, 1.0f) * (reduceFlashing ? 2.0f : 4.0f),
+                         0.1f + 0.12f * rnd(), 0.6f);
+        }
+        if (crackT_ > crackLife_) {
+            crackT_ = -1;
+            crackN_ = 0;
+        }
     }
     time += dt;
     // Sparks: drag and gravity. Debris: gravity, one bounce on the floor, spin.
