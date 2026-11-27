@@ -39,20 +39,22 @@ working directly (no subagents).
   camera, the sparks, impact streaks, chips, embers and dust; over the default the dust rolls out along the stack and sparks
   splash up; from 1.6 to 2.5 (the owner: more at full speed) a freeze-frame of 35 to 70 ms with the shake running through
   it, cracks of light splitting out through the stack, a second shock wave, big shards, embers, a harder camera kick, and
-  glass cracking (the owner): `crack` a, b, c in the bank (`synth.cpp` renderCrack), the third design. The first rang like
-  bells ("bell dings"); the second was hissy static ("more electrical": its energy centred at 8-10 kHz, 42-54% above 8
-  kHz, each click ringing 4-5 ms). Now struck fragments: each crack rings a new fragment's few inharmonic modes in the mids
-  for 8 to 28 ms (long enough to be a solid, too short to be a bell); cracks come in bursts that slow down, with gaps;
-  the attacks band-limited (little hiss); the first crack the biggest fragment with a dull thock and a 20 ms falling chirp
-  (ice letting go), the fragments smaller (higher, shorter) as it runs, splinters last. Measured: centred at 2.0-2.8 kHz,
-  86-94% of the energy in 0.8-4 kHz, 1-3.5% above 8 kHz, each crack ringing 11-20 ms (median), bursty timing (gaps' CV
-  1.9-3.0); its strongest tone 35-43 dB over the median, the bells' 50-64. Cheap resonators: the bank still builds in
-  about 0.52 s on this PC. Played at 0.9 to 1.3 by how hard, the variants in turn, over the thud at 0.55, a strong buzz.
+  glass cracking (the owner): `crack` a, b, c in the bank (`synth.cpp` renderCrack), the fourth design. The first rang like
+  bells ("bell dings"); the second, dense crackle, was the closest but "more electrical" (centred at 8-10 kHz, 42-54% of its
+  energy above 8 kHz, six fixed tones colouring every click, even density); the third, struck fragments ringing 10-45 ms in
+  slowing bursts, was "chunky ice cubes falling into a glass cup". Now the second's crackle and snaps with every click
+  band-limited (about 1-6 kHz), half of each rung through its own short band-pass (1.5-4 ms, a new frequency each: a glassy
+  grain, no tone building up), the run lurching in waves. Measured on `--render-audio slams` (the game's mix, no music):
+  centred at 4.7-5.2 kHz, 13-15% above 8 kHz, rings 7-8 ms, spectral flatness 0.27-0.32 (v2 0.32-0.46, v3 0.04-0.09), its
+  strongest line 19-24 dB over the median; peak -2.9 dBFS. Cheap resonators: the bank still builds in about 0.52 s on this
+  PC. Played at 0.9 to 1.3 by how hard, the variants in turn, over the thud at 0.55, a strong buzz. (The earlier previews
+  were cut from the `sfx` render, where a shatter's 1.75 s tail rang under crack a: `sfx` now spaces each sound by its
+  length.)
 - No dings or bongs on any SLAM (the owner): the slam sound is impact only, the 120-50 Hz thud, a short bright tick and a
   dull thump (its glass ring is gone), and no knock under it. A gravity lock keeps its knock. The thud grows with the
   flick. The light grows only to 1.25 times the default (the flashing audit: `slam_hard` passes both ways). Not yet felt
-  or heard on a phone; the sounds are judged by spectrograms and measures (`captures/p4/sfx_all.wav`: the slam at 3.5 s,
-  the cracks from 31.5 s; `captures/p4/hard_slam_preview.wav` at the game's levels).
+  or heard on a phone; the sounds are judged by spectrograms and measures (`captures/p4/slams.wav`: a slam, three of the
+  hardest, the three cracks alone).
 - SETTINGS, SOUND, MUSIC is a volume slider (the owner): 0 to 100% in 5% steps, 0 off, 50% by default (the save's
   `music_volume`; an old save's `music=0` stays off). Heard as it moves (the mixer eases the level over 0.1 s), saved when
   let go. Side by side with EFFECTS in the short layout; the layout lint passes every screen on all twelve frames.

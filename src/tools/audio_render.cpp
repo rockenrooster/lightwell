@@ -54,13 +54,32 @@ int renderAudio(const char* name, const char* out, float seconds, int track, con
     const double bar = 4.0 * 60.0 / double(bpm);  // seconds
     auto at = [&](double s) { return i64(s * double(rate)); };
     double length = 0;
-    const bool sfx = !std::strcmp(name, "sfx");
+    const bool sfx = !std::strcmp(name, "sfx"), slams = !std::strcmp(name, "slams");
     if (sfx) {
-        length = double(kSndCount) + 1.0;
+        // Every one-shot, each after the last has ended (a quarter second apart), so none rings under the next.
+        double t = 0.5;
         for (int id = 0; id < kSndCount; ++id) {
-            m.play(id, 0.9f, 0, 1, at(0.5 + double(id)));
-            std::printf("%5.1f s  %s\n", 0.5 + double(id), soundName(id));
+            m.play(id, 0.9f, 0, 1, at(t));
+            std::printf("%5.2f s  %s\n", t, soundName(id));
+            t += double(m.bank().get(id).len) / double(rate) + 0.25;
         }
+        length = t + 0.5;
+    } else if (slams) {
+        // The SLAMs as the game mixes them (feedback.cpp), no music: a default one (the thud), three of the hardest (the thud
+        // at 0.55 under each crack at 1.3), then each crack alone at 1.3.
+        m.setEnabled(true, 0.0f);
+        m.play(kSndSlam, 0.95f, 0, 1, at(0.5));
+        std::printf(" 0.50 s  slam\n");
+        for (int k = 0; k < 3; ++k) {
+            m.play(kSndSlam, 0.55f, 0, 1, at(2.0 + 1.5 * k));
+            m.play(kSndCrack0 + k, 1.3f, 0, 1, at(2.0 + 1.5 * k));
+            std::printf("%5.2f s  slam + %s\n", 2.0 + 1.5 * k, soundName(kSndCrack0 + k));
+        }
+        for (int k = 0; k < 3; ++k) {
+            m.play(kSndCrack0 + k, 1.3f, 0, 1, at(6.5 + 1.5 * k));
+            std::printf("%5.2f s  %s\n", 6.5 + 1.5 * k, soundName(kSndCrack0 + k));
+        }
+        length = 11.0;
     } else {
         m.anchor(0, inc, track);
         if (!std::strcmp(name, "click")) {
