@@ -71,6 +71,7 @@ private:
         int delay = 0;
         u32 age = 0;
         float send = 0.3f;
+        float fade = 1, fadeStep = 0;  // a replaced voice dies away over 30 ms (fadeStep > 0) and is not cut
     };
     struct Pending {
         Command c;

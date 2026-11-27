@@ -577,7 +577,11 @@ void Band::render(float* music, float* send, int frames, bool songRunning, const
             if (ctl) {
                 st.svf.set(P.sFc1 + (P.sFc0 - P.sFc1) * std::exp(-t / 0.055f), 1.5f, rate);
                 st.amp = minv(1.0f, t / 0.002f) * std::exp(-t / P.sDecay);
-                if (st.age > st.len) st.amp *= maxv(0.0f, 1.0f - float(st.age - st.len) / 240.0f);
+                // Let go over a quarter of a second after its length (it was 5 ms: the chord of a clear stopped dead).
+                if (st.age > st.len) {
+                    const float r = maxv(0.0f, 1.0f - float(st.age - st.len) / (0.25f * rate));
+                    st.amp *= r * r;
+                }
             }
             float x = 0;
             for (int k = 0; k < st.n; ++k) {
@@ -589,7 +593,7 @@ void Band::render(float* music, float* send, int frames, bool songRunning, const
             R += y * st.gr;
             sL += y * st.gl * P.sStab;
             sR += y * st.gr * P.sStab;
-            if (++st.age > st.len + 240) st.on = false;
+            if (++st.age > st.len + u32(0.25f * rate)) st.on = false;
         }
         // The pad: four notes of detuned saw pairs, mirrored a channel; a low-pass on a slow LFO; 220 Hz high-pass.
         {

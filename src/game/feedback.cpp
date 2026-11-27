@@ -53,6 +53,12 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
         const float midi = float(root + chord[tone & 3] + 12 * octave);
         return midiHz(midi) / kRefHz;
     };
+    // A chord tone's ratio folded into three quarters to one and a half (the same note, an octave that suits the sample).
+    auto fold = [](float r) {
+        while (r >= 1.5f) r *= 0.5f;
+        while (r < 0.75f) r *= 2.0f;
+        return r;
+    };
     auto sampleOf = [&](i32 atTick, i32 atSub) { return anchor + i64(atTick - 1) * 800 + i64(atSub); };
     static int plucks = 0;
     for (int e = 0; e < w.eventCount; ++e) {
@@ -93,9 +99,9 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
                 const int size = clampv(rows, 1, 4) - 1;
                 const i64 at = sampleOf(ev.atTick, ev.atSub);
                 static int variant = 0;
-                play(kSndShatter0 + size * 3 + (variant++ % 3), 0.7f + 0.1f * float(size), 0, ratio(ev.a - 1, 0) * 0.5f + 0.5f, at);
+                play(kSndShatter0 + size * 3 + (variant++ % 3), 0.7f + 0.1f * float(size), 0, fold(ratio(ev.a - 1, 0)), at);
                 mixer_->stab(rows, ev.a, at);
-                if (size >= 3) play(kSndCrash, rows >= 5 ? 0.85f : 0.7f, 0, 1.0f, at);
+                if (size >= 3) play(kSndCrash, rows >= 5 ? 0.85f : 0.7f, 0, fold(ratio(0, 0)), at);
                 // The force under the glass: from two rows a thud on the same beat (the SLAM's, impact only), louder and lower
                 // by the rows, a little more in a chain. One row stays a clean pop.
                 if (rows >= 2) {
@@ -103,7 +109,7 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
                     play(kSndSlam, minv(1.0f, 0.35f + 0.25f * r + 0.08f * float(maxv<int>(1, ev.a) - 1)), 0, 1.0f - 0.08f * r, at);
                 }
                 // (The hum on a tone of the chord, higher by the rows: it was 6% a row, between the notes.)
-                play(kSndHum, 0.35f + 0.1f * float(rows), 0, ratio(minv(rows, 4) - 1, 0), -1);
+                play(kSndHum, 0.35f + 0.1f * float(rows), 0, fold(ratio(minv(rows, 4) - 1, 0)), -1);
                 break;
             }
             case sim::EvBurst: haptic(ev.a >= 3 ? kHapticStrong : ev.a >= 2 ? kHapticMedium : kHapticLight); break;
@@ -120,7 +126,7 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
             case sim::EvDropQueued: {
                 const i64 at = sampleOf(ev.atTick, ev.atSub);
                 play(kSndDropImpact, 1.0f, 0, 1.0f, at);
-                play(kSndCrash, 0.8f, 0, 1.0f, at);
+                play(kSndCrash, 0.8f, 0, fold(ratio(0, 0)), at);
                 mixer_->section(sim::DropTime, at);
                 break;
             }

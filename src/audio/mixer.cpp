@@ -168,7 +168,7 @@ void Mixer::start(const Command& c, int delay) {
             if (freeV < 0) freeV = i;
             continue;
         }
-        if (v.sound == s) {
+        if (v.sound == s && v.fadeStep == 0) {
             ++count;
             if (v.age < oldestSameAge) oldestSameAge = v.age, oldestSame = i;
         }
@@ -177,6 +177,14 @@ void Mixer::start(const Command& c, int delay) {
     const int slot = count >= limit ? oldestSame : (freeV >= 0 ? freeV : oldest);
     if (slot < 0) return;
     Voice& v = voices_[slot];
+    // The voice it replaces (its sound at the limit, or every voice busy) is not cut dead: it moves to a free voice, if
+    // there is one, and dies away there over 30 ms (the owner: the clears "cut off suddenly"; a chain's hum did).
+    if (v.sound >= 0 && freeV >= 0) {
+        voices_[freeV] = v;
+        voices_[freeV].fadeStep = 1.0f / (0.03f * float(rate_));
+    }
+    v.fade = 1;
+    v.fadeStep = 0;
     v.sound = s;
     v.pos = 0;
     v.step = c.pitch * float(bank_.rate()) / float(rate_);
@@ -340,8 +348,12 @@ void Mixer::mixChunk(float* out, int frames) {
                 v.sound = -1;
                 break;
             }
+            if (v.fadeStep > 0 && (v.fade -= v.fadeStep) <= 0) {
+                v.sound = -1;
+                break;
+            }
             const float f = v.pos - float(k);
-            const float x = s.data[k] + (s.data[k + 1] - s.data[k]) * f;
+            const float x = (s.data[k] + (s.data[k + 1] - s.data[k]) * f) * v.fade;
             fx_[i * 2] += x * v.gl;
             fx_[i * 2 + 1] += x * v.gr;
             send_[i * 2] += x * v.gl * v.send;

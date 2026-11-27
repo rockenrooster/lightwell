@@ -237,7 +237,7 @@ void render(int id, float* x, int n, int rate) {
             float ph = 0, ph2 = 0;
             for (int i = 0; i < n; ++i) {
                 const float t = float(i) / float(rate), u = t / seconds(kSndHum);
-                const float f = D4 * 2.0f * (1.0f + 0.06f * u);
+                const float f = D4 * 2.0f * (1.0f - 0.06f * maxv(0.0f, 1.0f - u / 0.8f));  // it rises onto the note, not past it
                 ph += kTau * f / float(rate);
                 ph2 += kTau * f * 2.0f / float(rate);
                 const float trem = 0.75f + 0.25f * std::sin(kTau * 9.0f * t);
@@ -299,7 +299,11 @@ void render(int id, float* x, int n, int rate) {
             Rng rng(10);
             for (int k = 0; k < 8; ++k) {
                 Glass g;
-                g.f0 = 3000.0f + rng.f01() * 6000.0f;
+                // (In tune as the shatters: octaves and a fifth of the reference note, whole-number overtones.)
+                static const float kTuned[3] = {8, 12, 16};
+                const float pick = rng.f01();
+                g.f0 = kRefHz * kTuned[minv(2, int(pick * 3.0f))] * (1.0f + (pick - 0.5f) * 0.006f);
+                g.ratios[1] = 2.0f, g.ratios[2] = 3.0f, g.ratios[3] = 4.0f;
                 g.decayScale = 1.2f;
                 g.gain = 0.12f;
                 g.noiseGain = 0;
@@ -364,6 +368,9 @@ void render(int id, float* x, int n, int rate) {
         }
         default: {
             // A shatter: size s (0..3) and variant v. A bright noise burst, a cloud of short glass partials, a thump from size 2.
+            // In tune (the owner: "I don't like the off keyness"): every partial is an octave or a fifth of the reference
+            // note with whole-number overtones, so played at a chord tone's ratio (feedback.cpp) the whole cloud is that
+            // tone, its octaves and fifths. Bigger ones sit lower. A hair of detune each keeps the shimmer.
             const int s = (id - kSndShatter0) / 3, v = (id - kSndShatter0) % 3;
             const u32 seed = 1000 + u32(id) * 17;
             addNoise(x, n, rate, 0.03f + 0.025f * float(s), 0.9f, 0.9f, seed);
@@ -371,7 +378,10 @@ void render(int id, float* x, int n, int rate) {
             const int parts = 12 + 10 * s;
             for (int k = 0; k < parts; ++k) {
                 Glass g;
-                g.f0 = (900.0f + rng.f01() * 6500.0f) / (1.0f + 0.25f * float(s));
+                static const float kTuned[8] = {2, 3, 4, 6, 8, 12, 16, 24};
+                const float pick = rng.f01();
+                g.f0 = kRefHz * kTuned[minv(7, int(pick * 6.0f) + (s == 0 ? 2 : s == 1 ? 1 : 0))] * (1.0f + (pick * 6.0f - std::floor(pick * 6.0f) - 0.5f) * 0.004f);
+                g.ratios[1] = 2.0f, g.ratios[2] = 3.0f, g.ratios[3] = 4.0f;
                 g.decayScale = (0.08f + rng.f01() * 0.5f) * (1.0f + 0.5f * float(s));
                 g.gain = 0.22f;
                 g.noiseGain = 0.0f;

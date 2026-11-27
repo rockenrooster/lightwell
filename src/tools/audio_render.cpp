@@ -104,7 +104,7 @@ int renderAudio(const char* name, const char* out, float seconds, int track, con
             m.play(kSndCrash, 0.7f, 0, 1, at(t0));
             m.stab(4, 1, at(t0));
             for (int k = 1; k <= 2; ++k) {
-                m.play(kSndShatter0 + 3 * k, 0.9f, 0, 1.0f + 0.12f * float(k), at(t0 + beat * 0.5 * k));
+                m.play(kSndShatter0 + 3 * k, 0.9f, 0, k == 1 ? 1.189f : 1.498f, at(t0 + beat * 0.5 * k));  // (a third, a fifth up)
                 m.stab(1, k + 1, at(t0 + beat * 0.5 * k));
             }
             length = 8 * bar;
