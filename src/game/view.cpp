@@ -115,19 +115,24 @@ void View::addShock(V3 c, float r1, float amp, float life, float delay) {
 }
 
 void View::cracks(V3 contact, V3 col, float top) {
-    // Fractures of light running out from the contact, down and sideways through the stack (not up), each a jagged line
-    // drawn out at 40 cells a second, some forking.
+    // Fractures running out from the contact, down and sideways through the stack (never above it: there is no glass there),
+    // each a line of straight runs and sharp kinks, some forking. They go as the sound does (synth.cpp, renderCrack): a few
+    // snap out at the hit, the rest in the 0.3 s after, each in jumps of two or three segments with lengthening waits, done
+    // by about 0.6 s; the light lasts as long as the sound (0.85 s). Cold white, only a trace of the piece's colour.
     crackN_ = 0;
     crackT_ = 0;
-    crackLife_ = 0.45f + 0.2f * top;
-    crackCol_ = lerp(col, V3(1, 1, 1), 0.6f);
+    crackLife_ = 0.85f;
+    crackCol_ = lerp(col, V3(0.8f, 0.92f, 1.0f), 0.85f);
     auto run = [&](V3 p, float a, int segs, float at) {
+        float gap = 0.03f + 0.04f * rnd();
         for (int s = 0; s < segs && crackN_ < kMaxCracks; ++s) {
-            a += (rnd() - 0.5f) * 1.2f;
+            a += (rnd() - 0.5f) * (s % 3 == 2 ? 1.6f : 0.3f);
             const float len = 0.3f + 0.4f * rnd();
-            const V3 q = p + V3(std::cos(a) * len, std::sin(a) * len, 0);
+            V3 q = p + V3(std::cos(a) * len, std::sin(a) * len, 0);
+            if (q.y > contact.y) q.y = p.y, a = -a;
             crack_[crackN_++] = {p, q, at};
-            at += len / 40.0f;
+            at += len / 200.0f;
+            if (s % 3 == 2) at += gap, gap *= 1.6f;
             p = q;
             if (s == 2 && rnd() < 0.6f) {
                 // A fork: a short branch off at an angle.
@@ -136,9 +141,10 @@ void View::cracks(V3 contact, V3 col, float top) {
                 float bt = at;
                 for (int k = 0; k < 3 && crackN_ < kMaxCracks; ++k) {
                     const float bl = 0.25f + 0.3f * rnd();
-                    const V3 r2 = r + V3(std::cos(b + (rnd() - 0.5f) * 0.9f) * bl, std::sin(b + (rnd() - 0.5f) * 0.9f) * bl, 0);
+                    V3 r2 = r + V3(std::cos(b + (rnd() - 0.5f) * 0.9f) * bl, std::sin(b + (rnd() - 0.5f) * 0.9f) * bl, 0);
+                    r2.y = minv(r2.y, contact.y);
                     crack_[crackN_++] = {r, r2, bt};
-                    bt += bl / 40.0f;
+                    bt += bl / 200.0f;
                     r = r2;
                 }
             }
@@ -146,8 +152,8 @@ void View::cracks(V3 contact, V3 col, float top) {
     };
     const int mains = 5 + int(6.0f * top);
     for (int m = 0; m < mains; ++m) {
-        const float a = -kPi * 0.5f + (rnd() - 0.5f) * kPi * 1.5f;  // anywhere but up
-        run(V3(contact.x + (rnd() - 0.5f) * 1.2f, contact.y, 0.56f), a, 6 + int(rnd() * 4.0f), 0.0f);
+        const float a = -kPi * 0.5f + (rnd() - 0.5f) * kPi * 0.95f;  // down and sideways
+        run(V3(contact.x + (rnd() - 0.5f) * 1.2f, contact.y, 0.56f), a, 6 + int(rnd() * 4.0f), m < 3 ? 0.0f : 0.03f + 0.3f * rnd());
     }
 }
 
@@ -250,6 +256,9 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
         return;
     }
     const V3 contact(cx, float(row), 0.5f);
+    // The hardest flicks (1.6 to 2.5 times the standard's force: top 0..1) crack like stiff glass (the sound's crack): what
+    // reads as fire, dust or rubber (embers, the dust wave, the frame bending) gives way to it below.
+    const float top = clampv((force - 1.6f) / 0.9f, 0.0f, 1.0f);
     // Impact lines: fast streaks out along the contact, a few thrown up; more and faster the harder the flick.
     for (int k = 0; k < int(28.0f * (0.5f + 0.5f * force) * q); ++k) {
         const float a = k % 5 == 4 ? kPi * 0.5f + (rnd() - 0.5f) * 1.2f : (rnd() < 0.5f ? 0.0f : kPi) + (rnd() - 0.5f) * 0.5f;
@@ -261,8 +270,8 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
     for (int k = 0; k < int((6.0f + 10.0f * power) * q); ++k)
         addDebris(contact + V3((rnd() - 0.5f) * 1.5f, 0.1f, -0.2f), V3((rnd() - 0.5f) * 14.0f, 3.0f + 7.0f * rnd(), 1.0f + 4.0f * rnd()), col,
                   0.07f + 0.09f * rnd());
-    // Embers drifting up out of the impact.
-    addEmbers(contact, V3(1.2f, 0.2f, 0.4f), lerp(col, white, 0.2f), int((10.0f + 18.0f * power) * q));
+    // Embers drifting up out of the impact (none on the hardest: glass does not smoulder).
+    addEmbers(contact, V3(1.2f, 0.2f, 0.4f), lerp(col, white, 0.2f), int((10.0f + 18.0f * power) * (1.0f - top) * q));
     // Sparks shed along the path it fell.
     for (int i = 0; i < tr.n && fallen > 0; ++i)
         for (int k = 0; k < int(float(fallen) * 1.5f * q); ++k) {
@@ -270,12 +279,15 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
             addSpark(V3(tr.x[i] + side * 0.45f, tr.top[i] + rnd() * float(fallen), 0.5f), V3(side * (2.0f + 4.0f * rnd()), -2.0f * rnd(), 0.5f),
                      lerp(tr.col[i], white, 0.4f) * 3.0f, 0.2f + 0.25f * rnd(), 1.0f);
         }
-    // A shock wave bends the whole frame: wider, harder and longer the harder the hit.
-    addShock(contact, 5.0f + 5.0f * power, minv(0.06f, 0.012f + 0.02f * power), clampv(0.45f + 0.12f * (force - 1.0f), 0.38f, 0.65f));
-    // A hard flick (over the default): the glass dust rolls out along the stack in a wave, and a splash of sparks goes up.
+    // A shock wave bends the whole frame: wider, harder and longer the harder the hit (the hardest: half as deep and
+    // shorter, the glass is stiff).
+    addShock(contact, 5.0f + 5.0f * power, minv(0.06f, 0.012f + 0.02f * power) * (1.0f - 0.5f * top),
+             clampv(0.45f + 0.12f * (force - 1.0f), 0.38f, 0.65f) * (1.0f - 0.35f * top));
+    // A hard flick (over the default): the glass dust rolls out along the stack in a wave, and a splash of sparks goes up
+    // (the hardest: little dust, the splash whiter and gone in half the time).
     if (force > 1.05f) {
         const float over = force - 1.0f;
-        for (int k = 0; k < int((4.0f + 10.0f * over) * q); ++k) {
+        for (int k = 0; k < int((4.0f + 10.0f * over) * (1.0f - 0.8f * top) * q); ++k) {
             const float side = k % 2 ? 1.0f : -1.0f;
             addPuff(contact + V3(side * 0.5f, 0.15f, -0.1f), V3(side * (4.0f + 6.0f * rnd()) * (0.6f + 0.4f * force), 0.3f + 0.6f * rnd(), 0.2f),
                     lerp(col, white, 0.3f) * 0.10f, 0.3f, 1.2f + 0.6f * over, 0.45f + 0.25f * rnd());
@@ -283,19 +295,18 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
         for (int k = 0; k < int(30.0f * over * q); ++k) {
             const float a = kPi * 0.5f + (rnd() - 0.5f) * 1.4f, sp = (8.0f + 10.0f * rnd()) * (0.7f + 0.3f * force);
             addSpark(contact + V3((rnd() - 0.5f) * 1.5f, 0.1f, 0), V3(std::cos(a) * sp, std::sin(a) * sp, 1.0f + 2.0f * rnd()),
-                     lerp(col, white, 0.3f + 0.5f * rnd()) * (3.0f + 2.0f * rnd()), 0.35f + 0.35f * rnd(), 1.4f + 0.8f * rnd());
+                     lerp(col, white, minv(1.0f, 0.3f + 0.5f * rnd() + 0.4f * top)) * (3.0f + 2.0f * rnd()),
+                     (0.35f + 0.35f * rnd()) * (1.0f - 0.5f * top), 1.4f + 0.8f * rnd());
         }
     }
-    // The hardest flicks (from 1.6 times the standard's force to 2.5): a freeze-frame with the shake running through it, cracks
-    // of light splitting out through the stack, a second shock wave, big glass shards and embers, the camera kicked harder.
-    if (const float top = clampv((force - 1.6f) / 0.9f, 0.0f, 1.0f); top > 0) {
+    // The hardest flicks: a freeze-frame with the shake running through it, cracks splitting out through the stack, big glass
+    // shards, the camera kicked harder.
+    if (top > 0) {
         hitStop_ = maxv(hitStop_, 0.035f + 0.035f * top);
         cracks(contact, col, top);
-        addShock(contact, 8.0f + 6.0f * top, 0.015f + 0.02f * top, 0.5f, 0.07f);
         for (int k = 0; k < int((4.0f + 8.0f * top) * q); ++k)
             addDebris(contact + V3((rnd() - 0.5f) * 1.2f, 0.2f, 0), V3((rnd() - 0.5f) * 16.0f, 6.0f + 8.0f * rnd(), 2.0f + 4.0f * rnd()), col,
                       0.12f + 0.1f * rnd());
-        addEmbers(contact, V3(2.0f, 0.4f, 0.4f), lerp(col, white, 0.3f), int(24.0f * top * q));
         camVY_ += 1.2f * top * rf;
         punch_ = minv(0.07f, punch_ + 0.015f * top * rf);
     }
@@ -727,7 +738,7 @@ void View::updateLattice(float dt) {
 
 void View::update(float dt, const sim::World& w, const BeatEnv& beat) {
     // A hard SLAM's freeze-frame: everything holds a few hundredths of a second (the shake goes on: it is drawn anew each
-    // frame) while its cracks run out on real time.
+    // frame) while its cracks snap out on real time.
     const float real = dt;
     if (hitStop_ > 0) {
         hitStop_ -= real;
@@ -1468,9 +1479,9 @@ void View::buildLines(const sim::World& w) {
             lines.line(a, b, 0.12f * ppu, V3(1, 1, 1) * (4.0f * f), V3(1, 1, 1) * (4.0f * f));
         }
     }
-    // A hard SLAM's cracks: each segment shows as the crack reaches it, white-hot when new, in a glow of the piece's colour.
+    // A hard SLAM's cracks: each segment shows as the crack reaches it, a white glint when new, hair-thin in a faint cold glow.
     if (crackT_ >= 0 && crackN_ > 0) {
-        const float u = crackT_ / crackLife_, f = (1.0f - u) * (1.0f - u) * (reduceFlashing ? 0.5f : 1.0f);
+        const float u = crackT_ / crackLife_, f = (1.0f - u) * (reduceFlashing ? 0.5f : 1.0f);
         const float ppu = ppuAt(crack_[0].a);
         for (int i = 0; i < crackN_; ++i) {
             const CrackSeg& s = crack_[i];
@@ -1478,7 +1489,7 @@ void View::buildLines(const sim::World& w) {
             V2 a, b;
             if (!project(s.a, a) || !project(s.b, b)) continue;
             const float fresh = std::exp(-(crackT_ - s.at) / 0.06f);
-            lines.line(a, b, 0.11f * ppu, crackCol_ * (0.7f * f), crackCol_ * (0.7f * f), 0, 4.0f);
+            lines.line(a, b, 0.06f * ppu, crackCol_ * (0.35f * f), crackCol_ * (0.35f * f), 0, 4.0f);
             lines.line(a, b, 0.03f * ppu, V3(1, 1, 1) * ((2.0f + 4.0f * fresh) * f), V3(1, 1, 1) * ((2.0f + 4.0f * fresh) * f));
         }
     }
