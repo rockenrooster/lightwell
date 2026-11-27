@@ -59,7 +59,7 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
         const sim::Event& ev = w.events[e];
         switch (ev.type) {
             case sim::EvMoved: play(kSndTick, 0.5f, float(w.ax) / 4.0f - 1.0f, 1.0f, -1); break;
-            case sim::EvTurned: play(kSndPluck, 0.45f, float(w.ax) / 4.0f - 1.0f, ratio(plucks++, 0), -1); break;
+            case sim::EvTurned: play(kSndPluck, 0.26f, float(w.ax) / 4.0f - 1.0f, ratio(plucks++, 0), -1); break;
             case sim::EvBlocked: play(kSndTick, 0.25f, 0, 0.7f, -1); break;
             case sim::EvLocked: {
                 // A lock: a glass knock pitched to the chord's root, lower the lower it lands. A SLAM: impact only, no dings
@@ -102,7 +102,8 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
                     const float r = float(minv(rows, 5) - 2);
                     play(kSndSlam, minv(1.0f, 0.35f + 0.25f * r + 0.08f * float(maxv<int>(1, ev.a) - 1)), 0, 1.0f - 0.08f * r, at);
                 }
-                play(kSndHum, 0.35f + 0.1f * float(rows), 0, ratio(0, 0) * (1.0f + 0.06f * float(rows - 1)), -1);
+                // (The hum on a tone of the chord, higher by the rows: it was 6% a row, between the notes.)
+                play(kSndHum, 0.35f + 0.1f * float(rows), 0, ratio(minv(rows, 4) - 1, 0), -1);
                 break;
             }
             case sim::EvBurst: haptic(ev.a >= 3 ? kHapticStrong : ev.a >= 2 ? kHapticMedium : kHapticLight); break;

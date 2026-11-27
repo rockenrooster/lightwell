@@ -89,6 +89,16 @@ void normalize(float* x, int n, float peak) {
     for (int i = 0; i < f; ++i) x[n - 1 - i] *= float(i) / float(f);
 }
 
+// A ring-out: the buffer's last part (from `from` of its length) fades to nothing, so a partial still ringing at the buffer's
+// end dies away and is not cut (the owner, on the clears: "it seems to cut off suddenly").
+void ringOut(float* x, int n, float from) {
+    const int a = int(float(n) * from);
+    for (int i = a; i < n; ++i) {
+        const float u = float(i - a) / float(n - a);
+        x[i] *= (1.0f - u) * (1.0f - u);
+    }
+}
+
 // A crack (the hardest SLAMs, the owner's ask): glass giving way, the fifth design. The first rang like bells ("bell
 // dings"); the second, dense crackle, was the closest but "more electrical" (the same six tones colouring every click: a
 // buzz; half its energy hiss above 8 kHz; clicks evenly spread, like static); the third, struck fragments ringing 10-45 ms,
@@ -222,7 +232,8 @@ void render(int id, float* x, int n, int rate) {
             break;
         }
         case kSndHum: {
-            // A rising hum toward the beat: a tone and its octave, a tremolo, swelling.
+            // A rising hum toward the beat: a tone and its octave, a tremolo, swelling, then let go over its last fifth (it
+            // starts when the rows light, so it can outlast the burst: it must not stop dead at its loudest).
             float ph = 0, ph2 = 0;
             for (int i = 0; i < n; ++i) {
                 const float t = float(i) / float(rate), u = t / seconds(kSndHum);
@@ -230,7 +241,8 @@ void render(int id, float* x, int n, int rate) {
                 ph += kTau * f / float(rate);
                 ph2 += kTau * f * 2.0f / float(rate);
                 const float trem = 0.75f + 0.25f * std::sin(kTau * 9.0f * t);
-                x[i] = (std::sin(ph) + 0.35f * std::sin(ph2)) * u * u * trem;
+                const float env = u < 0.8f ? (u / 0.8f) * (u / 0.8f) : (1.0f - u) * (1.0f - u) * 25.0f;
+                x[i] = (std::sin(ph) + 0.35f * std::sin(ph2)) * env * trem;
             }
             normalize(x, n, 0.4f);
             break;
@@ -293,6 +305,7 @@ void render(int id, float* x, int n, int rate) {
                 g.noiseGain = 0;
                 addGlass(x, n, rate, g, 0, 200 + u32(k));
             }
+            ringOut(x, n, 0.5f);
             normalize(x, n, 0.55f);
             break;
         }
@@ -366,6 +379,7 @@ void render(int id, float* x, int n, int rate) {
                 addGlass(x, n, rate, g, rng.f01() * (0.02f + 0.03f * float(s)) + float(v) * 0.004f, seed + 2 + u32(k));
             }
             if (s >= 2) addSine(x, n, rate, 110, 55, 0.12f + 0.05f * float(s), 0.9f);
+            ringOut(x, n, 0.45f);  // (its slowest partials are still at a seventh of their level at the buffer's end)
             normalize(x, n, 0.55f + 0.12f * float(s));
             break;
         }
