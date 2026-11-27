@@ -66,12 +66,12 @@ int renderAudio(const char* name, const char* out, float seconds, int track, con
         length = t + 0.5;
     } else if (slams) {
         // The SLAMs as the game mixes them (feedback.cpp), no music: a default one (the thud), three of the hardest (the thud
-        // at 0.55 under each crack at 1.3), then each crack alone at 1.3.
+        // at 1.0 under each crack at 1.3), then each crack alone at 1.3.
         m.setEnabled(true, 0.0f);
         m.play(kSndSlam, 0.95f, 0, 1, at(0.5));
         std::printf(" 0.50 s  slam\n");
         for (int k = 0; k < 3; ++k) {
-            m.play(kSndSlam, 0.55f, 0, 1, at(2.0 + 1.5 * k));
+            m.play(kSndSlam, 1.0f, 0, 1, at(2.0 + 1.5 * k));
             m.play(kSndCrack0 + k, 1.3f, 0, 1, at(2.0 + 1.5 * k));
             std::printf("%5.2f s  slam + %s\n", 2.0 + 1.5 * k, soundName(kSndCrack0 + k));
         }

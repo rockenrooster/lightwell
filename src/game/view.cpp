@@ -305,16 +305,19 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
                      (0.35f + 0.35f * rnd()) * (1.0f - 0.5f * top), 1.4f + 0.8f * rnd());
         }
     }
-    // The hardest flicks: a freeze-frame with the shake running through it, cracks splitting out through the stack, big glass
-    // shards, the camera kicked harder.
+    // The hardest flicks: a freeze-frame long enough to feel (up to 0.11 s) with the shake running through it, one hard white
+    // glint along the contact, cracks splitting out through the stack, big glass shards, the camera kicked harder. The weight
+    // is in the hold and the whole frame's rigid jolt, not in anything bending.
     if (top > 0) {
-        hitStop_ = maxv(hitStop_, 0.035f + 0.035f * top);
+        hitStop_ = maxv(hitStop_, 0.05f + 0.06f * top);
+        addFlare(contact + V3(0, 0, 0.2f), V3(0.8f, 0.92f, 1.0f), 1.2f + 0.6f * top, 0.6f + 0.4f * top, 0.09f, 3.5f + 3.0f * top);
         cracks(w, contact, col, top);
         for (int k = 0; k < int((4.0f + 8.0f * top) * q); ++k)
             addDebris(contact + V3((rnd() - 0.5f) * 1.2f, 0.2f, 0), V3((rnd() - 0.5f) * 16.0f, 6.0f + 8.0f * rnd(), 2.0f + 4.0f * rnd()), col,
                       0.12f + 0.1f * rnd());
-        camVY_ += 1.2f * top * rf;
-        punch_ = minv(0.07f, punch_ + 0.015f * top * rf);
+        camVY_ += 2.4f * top * rf;
+        punch_ = minv(0.09f, punch_ + 0.03f * top * rf);
+        shakePx = maxv(shakePx, (14.0f + 4.0f * top) * tune.shakeScale);
     }
     // The wall: dented hard, a pool of the piece's colour (the hardest: a colder, shorter one, a flash and not a fog).
     impulse(V3(cx, float(row), kWallZ), 0.7f + 1.4f * power, 4.0f + 4.0f * power);
@@ -323,7 +326,7 @@ void View::landed(const sim::World& w, const sim::Event& ev) {
     else pool_[int(rnd() * kMaxPools) % kMaxPools] = p;
     // The camera: jolted (the scene drops), punched in, shaken; a pulse of aberration and bloom; the floor's mirror ripples.
     camVY_ += 3.4f * minv(power, 2.0f) * rf;
-    punch_ = minv(0.06f, punch_ + 0.028f * minv(power, 1.8f) * rf);
+    punch_ = minv(0.06f + 0.03f * top, punch_ + 0.028f * minv(power, 1.8f) * rf);
     shakePx = maxv(shakePx, (3.0f + 6.0f * minv(power, 1.8f)) * tune.shakeScale);
     slamPulse_ = maxv(slamPulse_, light);
     floorShock_ = maxv(floorShock_, minv(power, 1.8f));

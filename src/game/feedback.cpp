@@ -68,14 +68,14 @@ void Feedback::onTick(const sim::World& w, i64 anchor) {
                 if (ev.a) {
                     // Heavier the farther it fell and the harder the flick: the thud louder; the hardest flicks (from 1.6
                     // times the standard's force, as the cracks of light) crack the glass, the crackle on top, louder by how
-                    // hard, the thud lower under it. A strong buzz from 8 rows or a crack.
+                    // hard, the thud at its full weight under it (it is the heavy half of the hit). A strong buzz from 8 rows or a crack.
                     const float force = clampv(slamForce, 0.6f, 2.5f);
                     const float power = clampv(0.4f + float(ev.b) / 12.0f, 0.4f, 1.0f) * minv(force, 1.5f);
                     const float top = clampv((force - 1.6f) / 0.9f, 0.0f, 1.0f);
                     static int cracks = 0;
                     if (top > 0) {
                         const int v = cracks++ % 3;
-                        play(kSndSlam, 0.55f, 0, ratio(0, 0), -1);
+                        play(kSndSlam, 0.85f + 0.15f * top, 0, ratio(0, 0), -1);
                         play(kSndCrack0 + v, 0.9f + 0.4f * top, 0, 0.94f + 0.06f * float((cracks * 7) % 3), -1);
                     } else {
                         play(kSndSlam, minv(1.0f, 0.7f + 0.25f * power), 0, ratio(0, 0), -1);
