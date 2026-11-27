@@ -89,62 +89,89 @@ void normalize(float* x, int n, float peak) {
     for (int i = 0; i < f; ++i) x[n - 1 - i] *= float(i) / float(f);
 }
 
-// A crack (the hardest SLAMs, the owner's ask): glass giving way, heard as crackle, not as ringing (the owner: the crackle
-// was lost under "bell dings"). Three or four snaps (the crack and its branches): a broadband crack and a dull thock of
-// low-passed noise, no tone. Then about 150 micro-cracks over 0.6 s, dense at first and thinning as the fracture slows,
-// each louder or softer, brighter or darker than the last, a few of them pops. The glass only tints them: six high modes
-// that die in a few milliseconds (two-pole resonators: cheap to bake at start-up). Then a few grains ticking.
+// A crack (the hardest SLAMs, the owner's ask): glass or ice giving way. Not bells (the first try: "bell dings"), not static
+// (the second: "more electrical"). What makes it a solid cracking: every crack rings the solid for a moment, a few
+// inharmonic modes in the mids dying in 8 to 28 ms (long enough to be a hard thing, too short to be a bell), new tones each
+// time (a new fragment); the cracks come in bursts that slow down ("crk-k-k  k") with gaps between, not evenly; little hiss
+// (the attacks band-limited). The first crack is the biggest fragment (lowest, longest) with a dull thock and a quick
+// falling chirp (ice's tension letting go); the fragments get smaller (higher, shorter) as it runs; splinters tick last.
+// Two-pole resonators struck by impulses, run only while they ring: cheap to bake at start-up.
 void renderCrack(float* x, int n, int rate, int v) {
-    const u32 seed = 5000 + u32(v) * 101;
+    const u32 seed = 7000 + u32(v) * 131;
     Rng rng(seed);
-    float* e = static_cast<float*>(std::calloc(size_t(n), sizeof(float)));
-    if (!e) return;
-    // A burst of noise, high-passed by `hp` (0 none .. 0.97 a bright tick) and low-passed by `lp` (1 none .. 0.1 dull).
-    auto click = [&](float at, float decay, float gain, float hp, float lp) {
-        const int d0 = int(at * float(rate));
-        if (d0 >= n) return;
-        const int len = minv(n - d0, int(decay * 10.0f * float(rate)) + 1);
+    // A crack's attack: a few ms of noise, high-passed by `hp` (0 none) and low-passed by `lp` (1 none .. 0.08 dull).
+    auto attack = [&](int d0, float decay, float gain, float hp, float lp) {
+        const int len = minv(n - d0, int(decay * 8.0f * float(rate)) + 1);
         float h = 0, prev = 0, l = 0;
         for (int i = 0; i < len; ++i) {
             const float r = rng.f01() * 2.0f - 1.0f;
             h = hp > 0 ? hp * (h + r - prev) : r;
             prev = r;
             l += (h - l) * lp;
-            e[d0 + i] += gain * std::exp(-float(i) / (decay * float(rate))) * l;
+            x[d0 + i] += gain * std::exp(-float(i) / (decay * float(rate))) * l;
         }
     };
-    const int snaps = 3 + int(rng.f01() * 2.0f);
-    for (int s = 0; s < snaps; ++s) {
-        const float at = s == 0 ? 0.0f : 0.03f + 0.3f * rng.f01();
-        const float g = s == 0 ? 1.0f : 0.6f + 0.25f * rng.f01();
-        click(at, 0.003f + 0.002f * rng.f01(), 1.8f * g, 0.9f, 1.0f);  // the crack
-        click(at, 0.008f, 2.4f * g, 0.0f, 0.12f);                     // its thock
-    }
-    float t = 0.002f;
-    for (int k = 0; k < 170 && t < 0.6f; ++k) {
-        const float u = t / 0.6f, r = rng.f01();
-        const float gain = (1.0f - 0.7f * u) * (0.25f + 0.75f * r * r) * (rng.f01() < 0.08f ? 2.2f : 1.0f);
-        click(t, 0.0003f + 0.0012f * rng.f01(), gain, 0.55f + 0.42f * rng.f01(), 0.5f + 0.5f * rng.f01());
-        t += 0.0018f + (0.002f + 0.025f * u * u) * rng.f01();  // a few ms apart at first, the gaps growing as it slows
-    }
-    for (int k = 0; k < 6; ++k) click(0.6f + rng.f01() * 0.22f, 0.0004f, 0.25f, 0.95f, 1.0f);  // grains
-    // The glass's tint: high modes rung by every click, gone in a few milliseconds (unit gain at each mode's frequency).
-    for (int m = 0; m < 6; ++m) {
-        const float f = 2200.0f * std::pow(1.3f, float(m)) * (0.9f + 0.2f * rng.f01()) * (1.0f + 0.05f * float(v));
-        if (f > float(rate) * 0.45f) continue;
-        const float dec = 0.004f + 0.008f * rng.f01();
-        const float w = kTau * f / float(rate), rr = std::exp(-1.0f / (dec * float(rate))), c = 2.0f * rr * std::cos(w);
-        const float g = (1.0f - rr) * 2.0f * std::sin(w) * (1.0f + rng.f01());
+    // A mode struck at `times` (sample, ascending) by `amps`: an impulse rings at its amplitude (times `amp`).
+    auto mode = [&](const int* times, const float* amps, int count, float f, float dec, float amp) {
+        if (f > float(rate) * 0.45f || count <= 0) return;
+        const float w = kTau * f / float(rate), r = std::exp(-1.0f / (dec * float(rate))), c = 2.0f * r * std::cos(w), s = std::sin(w);
+        const int end = minv(n, times[count - 1] + int(dec * 7.0f * float(rate)));
         float y1 = 0, y2 = 0;
-        for (int i = 0; i < n; ++i) {
-            const float y = c * y1 - rr * rr * y2 + e[i];
+        int k = 0;
+        for (int i = times[0]; i < end; ++i) {
+            float in = 0;
+            while (k < count && times[k] == i) in += amps[k++] * amp * s;
+            const float y = c * y1 - r * r * y2 + in;
             y2 = y1;
             y1 = y;
-            x[i] += g * y;
+            x[i] += y;
+        }
+    };
+    // A burst: `clicks` cracks from `at`, each gap longer than the last (the crack slowing), all ringing one fragment's modes
+    // (from fLo..fHi up in inharmonic steps, decaying in decLo..decHi, the higher ones shorter and quieter).
+    auto burst = [&](float at, int clicks, float gain, float fLo, float fHi, float decLo, float decHi, bool thock) {
+        int times[12];
+        float amps[12];
+        int cnt = 0;
+        float t = at, gap = 0.0025f + 0.004f * rng.f01();
+        for (int c = 0; c < minv(clicks, 12); ++c) {
+            const int i = int(t * float(rate));
+            if (i >= n) break;
+            const float a = gain * (c == 0 ? 1.0f : (0.35f + 0.5f * rng.f01()) * std::pow(0.85f, float(c)));
+            times[cnt] = i;
+            amps[cnt++] = a;
+            attack(i, 0.0006f + 0.0012f * rng.f01(), 0.9f * a, 0.75f + 0.15f * rng.f01(), 0.45f + 0.3f * rng.f01());
+            t += gap * (0.8f + 0.4f * rng.f01());
+            gap *= 1.15f + 0.2f * rng.f01();
+        }
+        if (cnt == 0) return;
+        float f = fLo + (fHi - fLo) * rng.f01();
+        const int modes = 3 + int(rng.f01() * 2.0f);
+        for (int m = 0; m < modes; ++m) {
+            mode(times, amps, cnt, f, (decLo + (decHi - decLo) * rng.f01()) / (1.0f + 0.5f * float(m)), 0.55f / (1.0f + 0.6f * float(m)));
+            f *= 1.45f + 0.5f * rng.f01();
+        }
+        if (thock) attack(times[0], 0.01f, 1.6f * gain, 0.0f, 0.08f);
+    };
+    burst(0.0f, 2 + int(rng.f01() * 2.0f), 1.0f, 650.0f, 1500.0f, 0.015f, 0.028f, true);  // the crack
+    {
+        // Its chirp: a quick fall from about 5 kHz to 1.5 kHz, gone in 20 ms.
+        float ph = 0;
+        for (int i = 0; i < int(0.02f * float(rate)) && i < n; ++i) {
+            const float t = float(i) / float(rate), u = t / 0.02f;
+            ph += kTau * (1500.0f + 3500.0f * (1.0f - u) * (1.0f - u)) / float(rate);
+            x[i] += 0.25f * std::exp(-t / 0.006f) * std::sin(ph);
         }
     }
-    for (int i = 0; i < n; ++i) x[i] += 0.9f * e[i];
-    std::free(e);
+    float t = 0.025f + 0.03f * rng.f01();
+    const int bursts = 5 + int(rng.f01() * 3.0f);
+    for (int b = 0; b < bursts && t < 0.62f; ++b) {
+        const float u = t / 0.62f;
+        burst(t, 2 + int(rng.f01() * 6.0f), (0.85f - 0.55f * u) * (0.6f + 0.6f * rng.f01()), 900.0f + 1600.0f * u, 2200.0f + 2600.0f * u,
+              0.008f, 0.022f, false);
+        t += 0.035f + (0.03f + 0.1f * u) * rng.f01();
+    }
+    for (int k = 0; k < 6; ++k) burst(0.3f + 0.5f * rng.f01(), 1, 0.12f + 0.1f * rng.f01(), 3500.0f, 6500.0f, 0.004f, 0.009f, false);  // splinters
     normalize(x, n, 0.85f);
 }
 

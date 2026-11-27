@@ -39,12 +39,15 @@ working directly (no subagents).
   camera, the sparks, impact streaks, chips, embers and dust; over the default the dust rolls out along the stack and sparks
   splash up; from 1.6 to 2.5 (the owner: more at full speed) a freeze-frame of 35 to 70 ms with the shake running through
   it, cracks of light splitting out through the stack, a second shock wave, big shards, embers, a harder camera kick, and
-  glass cracking (the owner): `crack` a, b, c in the bank (`synth.cpp` renderCrack). Crackle, not ringing (the owner: the
-  crackle was lost under "bell dings"): three or four snaps, each a broadband crack and a dull thock of low-passed noise;
-  about 150 micro-cracks over 0.6 s, thinning, varied in loudness and brightness, a few pops; six high glass modes that die
-  in a few ms only tint them; grains ticking. Spectral flatness over 1-12 kHz 0.32 to 0.46 (the first, ringing version
-  0.004 to 0.015). Cheap resonators: the bank still builds in about 0.53 s on this PC. Played at 0.9 to 1.3 by how hard,
-  the variants in turn, over the thud at 0.55, a strong buzz.
+  glass cracking (the owner): `crack` a, b, c in the bank (`synth.cpp` renderCrack), the third design. The first rang like
+  bells ("bell dings"); the second was hissy static ("more electrical": its energy centred at 8-10 kHz, 42-54% above 8
+  kHz, each click ringing 4-5 ms). Now struck fragments: each crack rings a new fragment's few inharmonic modes in the mids
+  for 8 to 28 ms (long enough to be a solid, too short to be a bell); cracks come in bursts that slow down, with gaps;
+  the attacks band-limited (little hiss); the first crack the biggest fragment with a dull thock and a 20 ms falling chirp
+  (ice letting go), the fragments smaller (higher, shorter) as it runs, splinters last. Measured: centred at 2.0-2.8 kHz,
+  86-94% of the energy in 0.8-4 kHz, 1-3.5% above 8 kHz, each crack ringing 11-20 ms (median), bursty timing (gaps' CV
+  1.9-3.0); its strongest tone 35-43 dB over the median, the bells' 50-64. Cheap resonators: the bank still builds in
+  about 0.52 s on this PC. Played at 0.9 to 1.3 by how hard, the variants in turn, over the thud at 0.55, a strong buzz.
 - No dings or bongs on any SLAM (the owner): the slam sound is impact only, the 120-50 Hz thud, a short bright tick and a
   dull thump (its glass ring is gone), and no knock under it. A gravity lock keeps its knock. The thud grows with the
   flick. The light grows only to 1.25 times the default (the flashing audit: `slam_hard` passes both ways). Not yet felt
