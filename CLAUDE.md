@@ -25,6 +25,7 @@ and `docs/TECH_SPEC.md` by section. The look target is `docs/concept/concept_gam
 | Screenshot of a device (LIGHTWELL in front only) | `scripts\capture-android.ps1 -Serial moto [-Out x.png]` |
 | 20 background/foreground cycles | `scripts\lifecycle-android.ps1 -Serial moto` |
 | The browser build (Emscripten from `D:\Stuff\DevFolder\emsdk`, shared: only read it) -> `build\web\site\` | `scripts\build-web.ps1 [-Clean]` |
+| Publish it to GitHub Pages (free; the `gh-pages` branch, replaced whole) -> https://rockenrooster.github.io/lightwell/ | `scripts\pages-web.ps1` |
 | Serve it on port 8093 (RAVEFORM 8080, GLOWTIDE 8091, PAPERMARCH 8092) | `scripts\serve-web.ps1` (or `python -I -B tools\serve_web.py --port 8093`) |
 | The browser build in a headless, muted Chrome at an iPhone's size with touch | `node tools\web_check.mjs http://localhost:8093/ captures\web boot\|play\|flow\|reload` |
 | The release key (once; the owner runs it) | `scripts\release-key.ps1 [-SecretsOnly] [-NoBuild]` |

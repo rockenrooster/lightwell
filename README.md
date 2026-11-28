@@ -9,7 +9,8 @@ forty rows, each with its own palette, glass, vault and song; then the encore.
 
 Everything you hear and see is made in code: the glass, the vault, the light, every sound and all the music.
 
-**Play in a browser:** https://lightwell-game.netlify.app (a phone or a computer; WebGL 2).
+**Play in a browser:** https://rockenrooster.github.io/lightwell/ or https://lightwell-game.netlify.app (a phone or a
+computer; WebGL 2).
 
 **Download:** the latest build at
 `https://github.com/rockenrooster/lightwell/releases/latest/download/lightwell.apk` (Android 10 or later, 64-bit ARM,
