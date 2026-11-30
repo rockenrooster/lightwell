@@ -58,7 +58,7 @@ the dev APK with `$env:LW_APP_ID_SUFFIX = '.dev'` (package `dev.lightwell.game.d
 
 ## The updater
 
-RAVEFORM's in-app updater (`ApkUpdater.java`, `ApkInstallReceiver.java`).
+RAVEFORM's in-app updater (`ApkUpdater.java`, `ApkProvider.java`), with Kitten Snacks' fix of 2026-11-30.
 
 - The workflow sets `LW_BUILD_NUMBER` (the commit count); `build.gradle` passes it to CMake; `build_stamp.h` carries it.
   A local build has 0 and never asks.
@@ -68,9 +68,12 @@ RAVEFORM's in-app updater (`ApkUpdater.java`, `ApkInstallReceiver.java`).
   native code. Nothing else is sent; no answer means no pill. This is the only use of the INTERNET permission.
 - While that number is higher, the title shows a gold `UPDATE: BUILD <n>` pill. Tapping it: Android's "Install unknown
   apps" the first time; then the APK downloads into the cache (`DOWNLOADING 42%`), is checked (size, the SHA-256 file,
-  same package, higher `versionCode`, same signing key) and goes to a `PackageInstaller` session, whose confirmation is
-  Android's own "update this app?". A failed check is a Toast and nothing installed.
-- `REQUEST_INSTALL_PACKAGES` and the receiver live in `android/app/src/github/AndroidManifest.xml`, merged only into a
+  same package, higher `versionCode`, same signing key) and opens in Android's own installer (an `ACTION_VIEW` of an
+  `ApkProvider` content link): "update this app?", then "App installed" with **Open**, which brings the game back.
+  Android closes the game to replace it and lets no app reopen itself (a session's success broadcast,
+  `MY_PACKAGE_REPLACED` and an activity link are all blocked as background starts), so that Open is the way back. A
+  failed check is a Toast and nothing installed; a cancel in the installer frees the pill again.
+- `REQUEST_INSTALL_PACKAGES` and the provider live in `android/app/src/github/AndroidManifest.xml`, merged only into a
   release built with a build number. A Play build must be built without `LW_BUILD_NUMBER`.
 - `--picture screen_title_update` shows the pill as if GitHub had build 999.
 

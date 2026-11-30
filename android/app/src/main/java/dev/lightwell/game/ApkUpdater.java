@@ -1,11 +1,10 @@
 package dev.lightwell.game;
 
 import android.app.Activity;
-import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
-import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.net.Uri;
@@ -34,6 +33,12 @@ import java.util.Set;
  * The in-app updater (2026-11-21; Trueform's, docs/in-app-updater.md in that project): downloads the latest GitHub release's
  * APK, checks it (size, SHA-256, same app, same signing key, newer version code) and hands it to Android's installer, which
  * asks the user to confirm. No browser, no storage permission.
+ *
+ * Android's installer screen, not a PackageInstaller session (owner, 2026-11-30: "the android updater doesn't seem to
+ * successfully re-launch the app after an update"; the fix from Kitten Snacks, ada69ac there): Android closes the app to
+ * replace it and lets no app open itself afterwards (a session's success broadcast, MY_PACKAGE_REPLACED and an activity
+ * link are all blocked as background activity starts). The installer's screen outlives the game, and its last page,
+ * "App installed", has an Open button that brings it straight back.
  */
 public final class ApkUpdater {
     public interface Listener {
@@ -55,6 +60,7 @@ public final class ApkUpdater {
         if (!activity.getPackageManager().canRequestPackageInstalls()) {   // once: allow, come back, tap again
             activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + activity.getPackageName())));
+            MAIN.post(() -> l.onProgress(-1f));
             return;
         }
         if (busy) return;
@@ -80,12 +86,21 @@ public final class ApkUpdater {
                 if (apkUrl == null || shaUrl == null) throw new IOException("the release has no " + asset + " or no checksum");
                 String want = new String(get(shaUrl, 4096), StandardCharsets.UTF_8).trim().split("\\s+")[0].toLowerCase();
                 final long total = size;
+                MAIN.post(() -> l.onProgress(0f));
                 download(apkUrl, apk, n -> { if (total > 0) MAIN.post(() -> l.onProgress(Math.min(1f, (float) n / total))); });
                 if (total > 0 && apk.length() != total) throw new IOException("the download is incomplete");
                 if (!sha256(apk).equals(want)) throw new IOException("the checksum does not match");
                 String why = verify(app, apk);
                 if (why != null) throw new IOException(why);
-                install(app, apk);   // the installer's dialog follows through ApkInstallReceiver
+                // Android's installer takes it from here (the update button is free again, should the player cancel)
+                MAIN.post(() -> {
+                    try {
+                        openInstaller(app, apk);
+                        l.onProgress(-1f);
+                    } catch (ActivityNotFoundException e) {
+                        failed("no installer on this phone");
+                    }
+                });
             } catch (Exception e) {
                 apk.delete();
                 failed(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
@@ -102,7 +117,7 @@ public final class ApkUpdater {
         if (old != null) for (File f : old) f.delete();
     }
 
-    /** Also called by ApkInstallReceiver when the installer gives up. */
+    /** The download or its checks failed: the listener hears it, or a Toast says it. */
     static void failed(String reason) {
         MAIN.post(() -> {
             Listener l = listener;
@@ -137,22 +152,11 @@ public final class ApkUpdater {
         return out;
     }
 
-    private static void install(Context c, File apk) throws IOException {
-        PackageInstaller installer = c.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        params.setAppPackageName(c.getPackageName());
-        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
-        int id = installer.createSession(params);
-        try (PackageInstaller.Session session = installer.openSession(id)) {
-            try (OutputStream out = session.openWrite("update.apk", 0, apk.length()); InputStream in = new FileInputStream(apk)) {
-                byte[] buf = new byte[64 * 1024];
-                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
-                session.fsync(out);
-            }
-            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-            PendingIntent done = PendingIntent.getBroadcast(c, id, new Intent(c, ApkInstallReceiver.class), flags);
-            session.commit(done.getIntentSender());
-        }
+    /** Opens the checked APK in Android's installer ("update this app?", then "App installed" with Open), via ApkProvider. */
+    private static void openInstaller(Context c, File apk) {
+        c.startActivity(new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(ApkProvider.uriFor(c, apk), ApkProvider.MIME)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private static HttpURLConnection open(String url) throws IOException {

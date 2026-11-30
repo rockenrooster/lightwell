@@ -77,7 +77,7 @@ android {
         main {
             java.srcDirs += ['../../third_party/SDL/android-project/app/src/main/java']
         }
-        // A GitHub release (built with a build number) adds the in-app updater's permission and receiver.
+        // A GitHub release (built with a build number) adds the in-app updater's permission and provider.
         if ((lwBuildNumber as int) > 0) {
             release {
                 manifest.srcFile 'src/github/AndroidManifest.xml'

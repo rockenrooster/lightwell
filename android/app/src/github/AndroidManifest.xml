@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- GitHub builds only (android/app/build.gradle merges this into a release built with a build number): the in-app
-     updater installs the newer release itself (docs/RELEASE_PIPELINE.md). A build for Google Play has neither: Play
-     restricts REQUEST_INSTALL_PACKAGES, and apps from Play update through Play. -->
+     updater opens the newer release in Android's installer (docs/RELEASE_PIPELINE.md). A build for Google Play has none
+     of this: Play restricts REQUEST_INSTALL_PACKAGES, and apps from Play update through Play. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application>
-        <receiver android:name=".ApkInstallReceiver" android:exported="false" />
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="${applicationId}.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 
 </manifest>
