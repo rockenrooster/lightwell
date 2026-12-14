@@ -1,4 +1,25 @@
-# LIGHTWELL
+<h1 align="center">LIGHTWELL</h1>
+
+<p align="center">
+  <b>A falling-block puzzle in a shaft of light.</b><br>
+  Glass shards that shatter on the beat, ten Tracks of music made in code. For Android and the browser.
+</p>
+
+<p align="center">
+  <a href="https://rockenrooster.github.io/lightwell/"><img src="https://img.shields.io/badge/Play-in%20your%20browser-b46cf0?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Play in your browser" height="40"></a>
+  &nbsp;
+  <a href="https://github.com/rockenrooster/lightwell/releases/latest/download/lightwell.apk"><img src="https://img.shields.io/badge/Download-Android%20APK-5fd0e8?style=for-the-badge&logo=android&logoColor=white" alt="Download the Android APK" height="40"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rockenrooster/lightwell/releases/latest"><img src="https://img.shields.io/github/v/release/rockenrooster/lightwell?label=latest%20build&color=b46cf0" alt="Latest build"></a>
+  <img src="https://img.shields.io/badge/Android-10%2B-3ddc84" alt="Android 10 or later">
+</p>
+
+<p align="center">
+  <img src="docs/images/title.jpg" width="32%" alt="The title: LIGHTWELL above the well, with PLAY, Track 1 Oculus, and SETTINGS">
+  <img src="docs/images/play.jpg" width="32%" alt="Playing Track 1: glowing glass pieces stacking at the bottom of the well, FLICK DOWN TO SLAM">
+</p>
 
 A falling-block puzzle for Android and the browser, played inside a shaft of light. In a dark vault stands the well, nine
 cells wide and eighteen tall. Shards of thick glass with burning cores fall into it. Fill a row and it lights white-hot; on
